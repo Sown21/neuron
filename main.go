@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
+	"strings"
 )
 
 type IndexData struct {
@@ -12,6 +14,7 @@ type IndexData struct {
 
 func main() {
 	http.HandleFunc("GET /{$}", getIndex)
+	http.HandleFunc("POST /seal", sealSecret)
 	log.Println("neuron écoute sur :8080")
 	err := http.ListenAndServe(":8080", nil)
 	if err != nil {
@@ -33,4 +36,30 @@ func getIndex(w http.ResponseWriter, r *http.Request) {
 		log.Printf("rendu du template index.html : %v", err)
 		return
 	}
+}
+
+func sealSecret(w http.ResponseWriter, r *http.Request) {
+	var missingFields []string
+	namespace := strings.TrimSpace(r.FormValue("namespace"))
+	if namespace == "" {
+		missingFields = append(missingFields, "namespace")
+	}
+	secret := strings.TrimSpace(r.FormValue("secret_name"))
+	if secret == "" {
+		missingFields = append(missingFields, "nom du secret")
+	}
+	key := strings.TrimSpace(r.FormValue("key"))
+	if key == "" {
+		missingFields = append(missingFields, "clé")
+	}
+	value := r.FormValue("value")
+	if value == "" {
+		missingFields = append(missingFields, "valeur")
+	}
+
+	if len(missingFields) > 0 {
+		http.Error(w, "champs obligatoires manquants : "+strings.Join(missingFields, ", "), http.StatusBadRequest)
+		return
+	}
+	fmt.Fprintf(w, "reçu :\nnamespace: %s\nnom du secret: %s\nclé: %s", namespace, secret, key)
 }
