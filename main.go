@@ -1,13 +1,13 @@
 package main
 
 import (
-	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 )
 
 func main() {
-	http.HandleFunc("/", sayHello)
+	http.HandleFunc("/", getIndex)
 	log.Println("neuron écoute sur :8080")
 	err := http.ListenAndServe(":8080", nil)
 	if err != nil {
@@ -15,6 +15,17 @@ func main() {
 	}
 }
 
-func sayHello(w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintln(w, "Hello")
+func getIndex(w http.ResponseWriter, r *http.Request) {
+	tmpl, err := template.ParseFiles("./templates/index.html")
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("chargement du template index.html : %v", err)
+		return
+	}
+	err = tmpl.Execute(w, nil)
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("rendu du template index.html : %v", err)
+		return
+	}
 }
