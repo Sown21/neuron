@@ -6,5 +6,20 @@
     </head>
     <body>
         <h1>{{ .Title }}</h1>
+        <form method="post" action="/seal">
+            <label> Namespace
+                <input name="namespace">
+            </label>
+            <label> Nom du secret
+                <input name="secret_name">
+            </label>
+            <label> Clé
+                <input name="key">
+            </label>
+            <label> Valeur
+                <input type="password" name="value">
+            </label>
+            <button type="submit">Sceller</button>
+        </form>
     </body>
 </html>
