@@ -6,7 +6,11 @@ import (
 	"log"
 	"net/http"
 	"strings"
+
+	"github.com/Sown21/neuron/seal"
 )
+
+const certURL = "http://localhost:8081/v1/cert.pem"
 
 type IndexData struct {
 	Title string
@@ -61,5 +65,13 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "champs obligatoires manquants : "+strings.Join(missingFields, ", "), http.StatusBadRequest)
 		return
 	}
-	fmt.Fprintf(w, "reçu :\nnamespace: %s\nnom du secret: %s\nclé: %s", namespace, secret, key)
+
+	cert, err := seal.FetchCert(certURL)
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("récupération du certificat : %v", err)
+		return
+	}
+
+	fmt.Fprintf(w, "Récap :\n - Namespace: %s\n - Secret Name: %s\n - Key: %s\n - Certificate: %d octets", namespace, secret, key, len(cert))
 }
