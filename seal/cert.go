@@ -1,6 +1,7 @@
 package seal
 
 import (
+	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
@@ -44,4 +45,14 @@ func DecodeCertificate(bytes []byte) (*x509.Certificate, error) {
 	}
 
 	return decoded, nil
+}
+
+func ExtractRSAKey(cert *x509.Certificate) (*rsa.PublicKey, error) {
+	publicKey := cert.PublicKey
+	rsaKey, ok := publicKey.(*rsa.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("la clé n'est pas de type RSA")
+	}
+
+	return rsaKey, nil
 }

@@ -87,7 +87,14 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Printf("Propriétaire: %s\nSignataire: %s\nDébut de validité: %s\nFin de validité: %s", parsedCertificate.Subject, parsedCertificate.Issuer, parsedCertificate.NotBefore, parsedCertificate.NotAfter)
+	rsaKey, err := seal.ExtractRSAKey(parsedCertificate)
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("extraction de la clé rsa: %v", err)
+		return
+	}
+
+	fmt.Printf("Exposant: %d\nModulus: %d", rsaKey.E, rsaKey.N)
 
 	fmt.Fprintf(w, "Récap :\n - Namespace: %s\n - Secret Name: %s\n - Key: %s\n - Certificate: %d octets", namespace, secret, key, len(cert))
 }
