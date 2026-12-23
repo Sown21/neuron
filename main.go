@@ -94,7 +94,13 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Printf("Exposant: %d\nModulus: %d", rsaKey.E, rsaKey.N)
+	sealedValue, err := seal.SealValue(rsaKey, namespace, secret, value)
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("chiffrement de la valeur: %v", err)
+	}
+
+	fmt.Printf("valeur chiffré: %s", sealedValue)
 
 	fmt.Fprintf(w, "Récap :\n - Namespace: %s\n - Secret Name: %s\n - Key: %s\n - Certificate: %d octets", namespace, secret, key, len(cert))
 }
