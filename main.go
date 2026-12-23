@@ -73,5 +73,12 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	err = seal.OpenPem(cert)
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("ouverture du certificat: %v", err)
+		return
+	}
+
 	fmt.Fprintf(w, "Récap :\n - Namespace: %s\n - Secret Name: %s\n - Key: %s\n - Certificate: %d octets", namespace, secret, key, len(cert))
 }
