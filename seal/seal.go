@@ -9,6 +9,7 @@ import (
 	"github.com/bitnami/sealed-secrets/pkg/apis/sealedsecrets/v1alpha1"
 	"github.com/bitnami/sealed-secrets/pkg/crypto"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/yaml"
 )
 
 func SealValue(pubKey *rsa.PublicKey, namespace, name, value string) (string, error) {
@@ -45,4 +46,13 @@ func BuildSealedSecret(namespace, name, key, sealedValue string) *v1alpha1.Seale
                         },
                 },
         }
+}
+
+func ToYAML(sealedSecret *v1alpha1.SealedSecret) (string, error) {
+	out, err := yaml.Marshal(sealedSecret)
+	if err != nil {
+		return "", fmt.Errorf("conversion en YAML: %w", err)
+	}
+
+	return string(out), nil
 }
