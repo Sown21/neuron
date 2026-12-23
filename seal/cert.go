@@ -1,6 +1,7 @@
 package seal
 
 import (
+	"crypto/x509"
 	"encoding/pem"
 	"fmt"
 	"io"
@@ -34,4 +35,13 @@ func OpenPem(bytes []byte) ([]byte, error) {
 	}
 
 	return block.Bytes, nil
+}
+
+func DecodeCertificate(bytes []byte) (*x509.Certificate, error) {
+	decoded, err := x509.ParseCertificate(bytes)
+	if err != nil {
+		return nil, fmt.Errorf("analyse le certificat: %w", err)
+	}
+
+	return decoded, nil
 }
