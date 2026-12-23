@@ -8,6 +8,7 @@ import (
 
 	"github.com/bitnami/sealed-secrets/pkg/apis/sealedsecrets/v1alpha1"
 	"github.com/bitnami/sealed-secrets/pkg/crypto"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func SealValue(pubKey *rsa.PublicKey, namespace, name, value string) (string, error) {
@@ -21,4 +22,27 @@ func SealValue(pubKey *rsa.PublicKey, namespace, name, value string) (string, er
 	b64 := base64.StdEncoding.EncodeToString(encrypted)
 
 	return b64, nil
+}
+
+func BuildSealedSecret(namespace, name, key, sealedValue string) *v1alpha1.SealedSecret {
+	meta := metav1.ObjectMeta {
+		Name: 		name,
+		Namespace: 	namespace,
+	}
+
+        return &v1alpha1.SealedSecret{
+                TypeMeta: metav1.TypeMeta{
+                        APIVersion: "bitnami.com/v1alpha1",
+                        Kind:       "SealedSecret",
+                },
+                ObjectMeta: meta,
+                Spec: v1alpha1.SealedSecretSpec{
+                        EncryptedData: map[string]string{
+                                key: sealedValue,
+                        },
+                        Template: v1alpha1.SecretTemplateSpec{
+                                ObjectMeta: meta,
+                        },
+                },
+        }
 }

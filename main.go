@@ -100,7 +100,8 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		log.Printf("chiffrement de la valeur: %v", err)
 	}
 
-	fmt.Printf("valeur chiffré: %s", sealedValue)
+	sealedSecret := seal.BuildSealedSecret(namespace, secret, key, sealedValue)
+	fmt.Printf("%+v\n", sealedSecret)
 
 	fmt.Fprintf(w, "Récap :\n - Namespace: %s\n - Secret Name: %s\n - Key: %s\n - Certificate: %d octets", namespace, secret, key, len(cert))
 }
