@@ -1,25 +1,11 @@
 <!doctype html>
-<html>
+<html lang="fr">
     <head>
         <meta charset="utf-8">
         <title>{{ .Title }}</title>
     </head>
     <body>
         <h1>{{ .Title }}</h1>
-        <form method="post" action="/seal">
-            <label> Namespace
-                <input name="namespace" required>
-            </label>
-            <label> Nom du secret
-                <input name="secret_name" required>
-            </label>
-            <label> Clé
-                <input name="key" required>
-            </label>
-            <label> Valeur
-                <input type="password" name="value" required>
-            </label>
-            <button type="submit">Sceller</button>
-        </form>
+        <a href="/seal">Sceller un secret</a>
     </body>
 </html>

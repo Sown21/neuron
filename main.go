@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -16,8 +15,14 @@ type IndexData struct {
 	Title string
 }
 
+type SealData struct {
+	Title string
+	YAML  string
+}
+
 func main() {
 	http.HandleFunc("GET /{$}", getIndex)
+	http.HandleFunc("GET /seal", getSeal)
 	http.HandleFunc("POST /seal", sealSecret)
 	log.Println("neuron écoute sur :8080")
 	err := http.ListenAndServe(":8080", nil)
@@ -38,6 +43,22 @@ func getIndex(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
 		log.Printf("rendu du template index.html : %v", err)
+		return
+	}
+}
+
+func getSeal(w http.ResponseWriter, r *http.Request) {
+	data := SealData{Title: "Sceller un secret"}
+	tmpl, err := template.ParseFiles("./templates/seal.html")
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("chargement du template seal.html : %v", err)
+		return
+	}
+	err = tmpl.Execute(w, data)
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("rendu du template seal.html : %v", err)
 		return
 	}
 }
@@ -98,6 +119,7 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
 		log.Printf("chiffrement de la valeur: %v", err)
+		return
 	}
 
 	sealedSecret := seal.BuildSealedSecret(namespace, secret, key, sealedValue)
@@ -107,7 +129,18 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		log.Printf("conversion en YAML: %v", err)
 		return
 	}
-	fmt.Println(yamlOutput)
 
-	fmt.Fprintf(w, "Récap :\n - Namespace: %s\n - Secret Name: %s\n - Key: %s\n - Certificate: %d octets", namespace, secret, key, len(cert))
+	data := SealData{Title: "SealedSecret", YAML: yamlOutput}
+	tmpl, err := template.ParseFiles("./templates/seal.html")
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("chargement du template seal.html : %v", err)
+		return
+	}
+	err = tmpl.Execute(w, data)
+	if err != nil {
+		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+		log.Printf("rendu du template seal.html : %v", err)
+		return
+	}
 }
