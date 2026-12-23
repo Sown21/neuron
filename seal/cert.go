@@ -27,12 +27,11 @@ func FetchCert(url string) ([]byte, error) {
 	return body, nil
 }
 
-func OpenPem(bytes []byte) error {
+func OpenPem(bytes []byte) ([]byte, error) {
 	block, _ := pem.Decode(bytes)
 	if block == nil {
-		return fmt.Errorf("no PEM data found")
+		return nil, fmt.Errorf("no PEM data found")
 	}
-	fmt.Println(block.Type)
-	fmt.Println(len(block.Bytes))
-	return nil
+
+	return block.Bytes, nil
 }
