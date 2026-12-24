@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"html/template"
 	"log"
@@ -13,6 +14,8 @@ import (
 )
 
 var certURL string
+
+var templates *template.Template
 
 type IndexData struct {
 	Title string
@@ -29,6 +32,8 @@ func main() {
 		log.Fatal("la variable d'environnement CERT_URL est obligatoire")
 	}
 
+	templates = template.Must(template.ParseGlob("templates/*.html"))
+
 	http.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	http.HandleFunc("GET /{$}", getIndex)
 	http.HandleFunc("GET /seal", getSeal)
@@ -40,36 +45,27 @@ func main() {
 	}
 }
 
+func render(w http.ResponseWriter, name string, data any) {
+	var buf bytes.Buffer
+	err := templates.ExecuteTemplate(&buf, name, data)
+	if err != nil {
+		internalError(w, "rendu du template "+name, err)
+		return
+	}
+	buf.WriteTo(w)
+}
+
+func internalError(w http.ResponseWriter, action string, err error) {
+	http.Error(w, "Erreur interne du serveur", http.StatusInternalServerError)
+	log.Printf("%s : %v", action, err)
+}
+
 func getIndex(w http.ResponseWriter, r *http.Request) {
-	data := IndexData{Title: "Neuron"}
-	tmpl, err := template.ParseFiles("./templates/index.html")
-	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("chargement du template index.html : %v", err)
-		return
-	}
-	err = tmpl.Execute(w, data)
-	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("rendu du template index.html : %v", err)
-		return
-	}
+	render(w, "index.html", IndexData{Title: "Neuron"})
 }
 
 func getSeal(w http.ResponseWriter, r *http.Request) {
-	data := SealData{Title: "Sceller un secret"}
-	tmpl, err := template.ParseFiles("./templates/seal.html")
-	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("chargement du template seal.html : %v", err)
-		return
-	}
-	err = tmpl.Execute(w, data)
-	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("rendu du template seal.html : %v", err)
-		return
-	}
+	render(w, "seal.html", SealData{Title: "Sceller un secret"})
 }
 
 func sealSecret(w http.ResponseWriter, r *http.Request) {
@@ -129,29 +125,25 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 
 	cert, err := seal.FetchCert(certURL)
 	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("récupération du certificat : %v", err)
+		internalError(w, "récupération du certificat", err)
 		return
 	}
 
 	derCertificate, err := seal.OpenPem(cert)
 	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("ouverture du certificat: %v", err)
+		internalError(w, "ouverture du certificat", err)
 		return
 	}
 
 	parsedCertificate, err := seal.DecodeCertificate(derCertificate)
 	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("décodage du certificat: %v", err)
+		internalError(w, "décodage du certificat", err)
 		return
 	}
 
 	rsaKey, err := seal.ExtractRSAKey(parsedCertificate)
 	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("extraction de la clé rsa: %v", err)
+		internalError(w, "extraction de la clé rsa", err)
 		return
 	}
 
@@ -159,8 +151,7 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 	for key, value := range secretData {
 		sealedValue, err := seal.SealValue(rsaKey, namespace, secret, value)
 		if err != nil {
-			http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-			log.Printf("chiffrement de la valeur de la clé %s: %v", key, err)
+			internalError(w, "chiffrement de la valeur de la clé "+key, err)
 			return
 		}
 		encryptedData[key] = sealedValue
@@ -169,22 +160,9 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 	sealedSecret := seal.BuildSealedSecret(namespace, secret, encryptedData)
 	yamlOutput, err := seal.ToYAML(sealedSecret)
 	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("conversion en YAML: %v", err)
+		internalError(w, "conversion en YAML", err)
 		return
 	}
 
-	data := SealData{Title: "SealedSecret", YAML: yamlOutput}
-	tmpl, err := template.ParseFiles("./templates/seal.html")
-	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("chargement du template seal.html : %v", err)
-		return
-	}
-	err = tmpl.Execute(w, data)
-	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("rendu du template seal.html : %v", err)
-		return
-	}
+	render(w, "seal.html", SealData{Title: "Sceller un secret", YAML: yamlOutput})
 }

@@ -12,7 +12,7 @@ import (
 func FetchCert(url string) ([]byte, error) {
 	resp, err := http.Get(url)
 	if err != nil {
-		return nil, fmt.Errorf("envoie la requête: %w", err)
+		return nil, fmt.Errorf("envoi de la requête: %w", err)
 	}
 
 	defer resp.Body.Close()
