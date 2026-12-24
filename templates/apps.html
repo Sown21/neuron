@@ -9,11 +9,10 @@
         <main class="container narrow">
             <hgroup>
                 <h1>APPS</h1>
-                <p>&gt; les deployments du cluster et leurs replicas_</p>
+                <p>&gt; les deployments du cluster et leurs replicas_ <span class="live" id="live">● direct</span></p>
             </hgroup>
 
             <article class="card">
-                {{ if .Apps }}
                 <div class="overflow-auto">
                     <table class="apps">
                         <thead>
@@ -23,29 +22,33 @@
                                 <th scope="col">état</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            {{ range .Apps }}
-                            <tr>
-                                <td>
-                                    <span class="ns">{{ .Namespace }}</span>
-                                    <span class="name">{{ .Name }}</span>
-                                </td>
-                                <td class="replicas">{{ .Ready }}/{{ .Desired }}</td>
-                                <td>
-                                    {{ if eq .Desired 0 }}<span class="state state-off">arrêté</span>
-                                    {{ else if eq .Ready .Desired }}<span class="state state-ok">ok</span>
-                                    {{ else }}<span class="state state-warn">en attente</span>{{ end }}
-                                </td>
-                            </tr>
-                            {{ end }}
+                        <tbody id="apps-rows">
+                            {{ template "apps-rows" .Apps }}
                         </tbody>
                     </table>
                 </div>
-                {{ else }}
-                <p>&gt; aucun deployment trouvé_</p>
-                {{ end }}
             </article>
         </main>
         <script src="/static/js/neural-bg.js"></script>
+        <script src="/static/js/apps-live.js"></script>
     </body>
 </html>
+
+{{ define "apps-rows" }}
+{{ range . }}
+<tr>
+    <td>
+        <span class="ns">{{ .Namespace }}</span>
+        <span class="name">{{ .Name }}</span>
+    </td>
+    <td class="replicas">{{ .Ready }}/{{ .Desired }}</td>
+    <td>
+        {{ if eq .Desired 0 }}<span class="state state-off">arrêté</span>
+        {{ else if eq .Ready .Desired }}<span class="state state-ok">ok</span>
+        {{ else }}<span class="state state-warn">en attente</span>{{ end }}
+    </td>
+</tr>
+{{ else }}
+<tr><td colspan="3">&gt; aucun deployment trouvé_</td></tr>
+{{ end }}
+{{ end }}

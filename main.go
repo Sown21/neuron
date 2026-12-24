@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"fmt"
 	"html/template"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/Sown21/neuron/kube"
 	"github.com/Sown21/neuron/seal"
@@ -21,6 +23,8 @@ var certURL string
 var templates *template.Template
 
 var kubeClient *kubernetes.Clientset
+
+var appsWatcher *kube.AppsWatcher
 
 //go:embed templates static
 var files embed.FS
@@ -57,9 +61,9 @@ func main() {
 		log.Fatalf("connexion à Kubernetes: %v", err)
 	}
 
-	_, err = kubeClient.Discovery().ServerVersion()
+	appsWatcher, err = kube.WatchApps(context.Background(), kubeClient)
 	if err != nil {
-		log.Fatalf("version du cluster: %v", err)
+		log.Fatalf("surveillance des apps : %v", err)
 	}
 
 	http.Handle("GET /static/", http.FileServerFS(files))
@@ -67,6 +71,7 @@ func main() {
 	http.HandleFunc("GET /seal", getSeal)
 	http.HandleFunc("POST /seal", sealSecret)
 	http.HandleFunc("GET /apps", getApps)
+	http.HandleFunc("GET /apps/events", appsEvents)
 	log.Println("neuron écoute sur :8080")
 	err = http.ListenAndServe(":8080", nil)
 	if err != nil {
@@ -100,7 +105,7 @@ func getSeal(w http.ResponseWriter, r *http.Request) {
 }
 
 func getApps(w http.ResponseWriter, r *http.Request) {
-	apps, err := kube.ListApps(r.Context(), kubeClient)
+	apps, err := appsWatcher.Apps()
 	if err != nil {
 		internalError(w, "liste des apps", err)
 		return
@@ -219,4 +224,49 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 	}
 
 	render(w, http.StatusOK, "seal.html", SealData{Title: "Sceller un secret", YAML: yamlOutput})
+}
+
+func appsEvents(w http.ResponseWriter, r *http.Request) {
+	changes, unsubscribe := appsWatcher.Subscribe()
+	defer unsubscribe()
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	stream := http.NewResponseController(w)
+
+	heartbeat := time.NewTicker(25 * time.Second)
+	defer heartbeat.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-heartbeat.C:
+			fmt.Fprint(w, ": ping\n\n")
+		case <-changes:
+			rows, err := renderAppRows()
+			if err != nil {
+				log.Printf("rendu des apps en direct : %v", err)
+				return
+			}
+			fmt.Fprintf(w, "data: %s\n\n", rows)
+		}
+		err := stream.Flush()
+		if err != nil {
+			return
+		}
+	}
+}
+
+func renderAppRows() (string, error) {
+	apps, err := appsWatcher.Apps()
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	err = templates.ExecuteTemplate(&buf, "apps-rows", apps)
+	if err != nil {
+		return "", fmt.Errorf("rendu du template apps-rows : %w", err)
+	}
+	return strings.ReplaceAll(buf.String(), "\n", ""), nil
 }

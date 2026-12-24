@@ -262,3 +262,12 @@ canvas.net {
 .state-off {
     color: var(--pico-muted-color);
 }
+.live {
+    margin-left: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--pico-muted-color);
+}
+.live.on {
+    color: var(--neon-green);
+    text-shadow: 0 0 8px rgba(0, 255, 170, 0.6);
+}
