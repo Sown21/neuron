@@ -44,7 +44,7 @@
     }
 
     function project(n, t) {
-        const angle = Math.sin(t * 0.00012) * 0.6 + t * 0.00005;
+        const angle = 0.3;
         const c = Math.cos(angle), s = Math.sin(angle);
         const x = n.x * c - n.z * s;
         const z = n.x * s + n.z * c;
@@ -52,7 +52,7 @@
         const scale = Math.min(w, h * 1.6) * 0.62;
         return {
             x: w / 2 + x * k * scale,
-            y: h * 0.52 + n.y * k * scale * 0.62,
+            y: h * 0.55 + n.y * k * scale * 0.62,
             k: k,
             depth: Math.min(1, Math.max(0.25, (1.6 - z) / 2))
         };
