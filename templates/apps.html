@@ -45,6 +45,50 @@
                 <span><span class="pod pod-term"></span>pod qui s'arrête</span>
                 <span>survole un pod pour voir son nom</span>
             </p>
+            <div class="tb-spacer" id="tb-spacer" hidden></div>
+
+            <aside class="toolbar" id="toolbar" aria-label="Actions sur la sélection" hidden>
+                <span class="tb-count" id="tb-count"></span>
+                <button type="button" class="tb-btn" id="tb-restart">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12 A9 9 0 1 0 6 5.3 L3 8"></path><path d="M3 3 L3 8 L8 8"></path></svg>
+                    redémarrer
+                </button>
+                <button type="button" class="tb-btn" id="tb-scale">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M17.5 14 L17.5 21"></path><path d="M14 17.5 L21 17.5"></path></svg>
+                    scale
+                </button>
+                <button type="button" class="tb-clear" id="tb-clear">tout désélectionner</button>
+            </aside>
+
+            <dialog class="action-dialog" id="action-dialog" aria-labelledby="dlg-title" aria-describedby="dlg-desc">
+                <div class="dlg-box" id="dlg-box">
+                    <h2 id="dlg-title"></h2>
+                    <p class="dlg-desc" id="dlg-desc"></p>
+                    <div class="dlg-presets" id="dlg-presets" hidden>
+                        <span>même nombre pour toutes</span>
+                        <div>
+                            <button type="button" class="dlg-step" data-preset="0" aria-label="0 pod pour toutes">0</button>
+                            <button type="button" class="dlg-step" data-preset="1" aria-label="1 pod pour toutes">1</button>
+                            <button type="button" class="dlg-step" data-preset="2" aria-label="2 pods pour toutes">2</button>
+                            <button type="button" class="dlg-step" data-preset="3" aria-label="3 pods pour toutes">3</button>
+                        </div>
+                    </div>
+                    <div class="dlg-rows" id="dlg-rows"></div>
+                    <div class="dlg-warning" id="dlg-warning" hidden>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L22 20 L2 20 Z"></path><path d="M12 10 L12 14"></path><path d="M12 17 L12 17.01"></path></svg>
+                        <span id="dlg-warning-text"></span>
+                    </div>
+                    <label class="dlg-typing" id="dlg-typing" hidden>
+                        <span>Tape <strong id="dlg-word"></strong> pour confirmer</span>
+                        <input type="text" id="dlg-input" autocomplete="off" spellcheck="false">
+                    </label>
+                    <p class="dlg-error" id="dlg-error" role="alert" hidden></p>
+                    <div class="dlg-actions">
+                        <button type="button" class="dlg-cancel" id="dlg-cancel" autofocus>annuler</button>
+                        <button type="button" class="dlg-confirm" id="dlg-confirm"></button>
+                    </div>
+                </div>
+            </dialog>
         </main>
         <script src="/static/js/neural-bg.js"></script>
         <script src="/static/js/apps.js"></script>
@@ -54,6 +98,8 @@
 {{ define "apps-groups" }}
 {{ range . }}
 <section class="ns-group" data-ns="{{ .Namespace }}" data-system="{{ .System }}">
+    <div class="ns-head">
+    <label class="sel-cell"><input type="checkbox" class="sel-ns" aria-label="Sélectionner toutes les apps de {{ .Namespace }}"></label>
     <button type="button" class="ns-toggle" aria-expanded="true">
         <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 L15 12 L9 18"></path></svg>
         <span class="ns-name">{{ .Namespace }}</span>
@@ -61,9 +107,11 @@
         <span class="ns-issues"></span>
         <span class="ns-count"></span>
     </button>
+    </div>
     <div class="ns-apps">
         {{ range .Apps }}
-        <div class="app-row" data-name="{{ .Name }}" data-state="{{ .State }}">
+        <div class="app-row" data-key="{{ .Namespace }}/{{ .Name }}" data-name="{{ .Name }}" data-state="{{ .State }}" data-desired="{{ .Desired }}">
+            <label class="sel-cell"><input type="checkbox" class="sel-app" aria-label="Sélectionner {{ .Name }}"></label>
             <span class="app-name">{{ .Name }}</span>
             <span class="pods" role="img" aria-label="{{ .PodsLabel }}">
                 {{ range .Pods }}<span class="pod pod-{{ .Kind }}"><span class="tip">{{ .Name }} · <span class="tip-{{ .Kind }}">{{ .Status }}</span></span></span>{{ else }}<span class="no-pods">—</span>{{ end }}

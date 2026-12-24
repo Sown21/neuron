@@ -7,12 +7,14 @@ Interface web de mon homelab k3s, dans un style rétro néon.
 ## Fonctionnalités
 
 - **Apps** : les Deployments du cluster regroupés par namespace, avec un carré par pod (nom et statut au survol), un filtre par état, une recherche et les namespaces système masqués par défaut (`SYSTEM_NAMESPACES` pour changer la liste). Tout est mis à jour en temps réel (informers Kubernetes + Server-Sent Events).
+- **Actions** : on coche une ou plusieurs apps, puis **redémarrer** (rollout restart) ou **scale** (nombre de pods choisi dans la fenêtre de confirmation, de 0 à 20). Chaque action passe par une confirmation ; arrêter une app ou toucher à une app système demande en plus de taper un mot.
 - **Sceller un secret** : on saisit un namespace, un nom et des paires clé/valeur. Neuron chiffre les valeurs avec le certificat public du contrôleur Sealed Secrets, puis affiche le `SealedSecret` en YAML, prêt à copier dans le dépôt GitOps.
 
 ## Sécurité
 
 - Neuron n'utilise que le **certificat public** de Sealed Secrets : il ne peut déchiffrer aucun secret.
-- Côté API Kubernetes, son ServiceAccount n'a que `list` et `watch` sur les `deployments` et les `pods` : il ne lit pas les secrets et ne peut rien modifier.
+- Côté API Kubernetes, son ServiceAccount n'a que `list` et `watch` sur les `deployments` et les `pods`, plus `patch` sur les `deployments` (restart) et `deployments/scale` (scale). Il ne lit pas les secrets et ne peut rien créer ni supprimer. Une `ValidatingAdmissionPolicy` limite en plus son `patch` sur les `deployments` à la seule annotation de redémarrage : il ne peut changer ni l'image, ni les conteneurs, ni les labels.
+- Les actions (`POST`) sont protégées contre les requêtes venant d'un autre site (`http.CrossOriginProtection`).
 - L'interface est protégée par une authentification en amont (forwardAuth Authelia sur la route Traefik). Seuls les fichiers `/static/` sont publics.
 - Les valeurs saisies ne sont ni stockées ni écrites dans les logs.
 
@@ -59,7 +61,8 @@ L'image finale est `distroless/static-debian13:nonroot` : aucun shell, utilisate
 Les manifests vivent dans le dépôt GitOps du cluster (`services/neuron/`), déployés par Argo CD :
 
 - **Deployment** : image `ghcr.io/sown21/neuron:<version>`, `CERT_URL` en variable d'environnement, ServiceAccount `neuron`, `runAsNonRoot`, `readOnlyRootFilesystem`, `capabilities: drop: [ALL]`.
-- **RBAC** : un ClusterRole limité à `list` et `watch` sur `apps/deployments` et `pods`, lié au ServiceAccount `neuron`.
+- **ValidatingAdmissionPolicy** `neuron-restart-only` : refuse toute modification d'un Deployment par le ServiceAccount `neuron` autre que l'annotation `kubectl.kubernetes.io/restartedAt`.
+- **RBAC** : un ClusterRole limité à `list` et `watch` sur `apps/deployments` et `pods`, et `patch` sur `apps/deployments` et `apps/deployments/scale`, lié au ServiceAccount `neuron`.
 - **Service** : port 80 vers le port 8080 du pod.
 - **HTTPRoute** : exposition sur le LAN via le gateway Traefik, avec le Middleware forwardAuth d'Authelia.
 - **NetworkPolicies** : tout bloqué sauf le DNS, l'entrée depuis Traefik, la sortie vers le contrôleur Sealed Secrets sur le port 8080 et vers l'API Kubernetes.

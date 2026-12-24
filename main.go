@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -72,8 +73,11 @@ func main() {
 	http.HandleFunc("POST /seal", sealSecret)
 	http.HandleFunc("GET /apps", getApps)
 	http.HandleFunc("GET /apps/events", appsEvents)
+	http.HandleFunc("POST /apps/restart", restartApps)
+	http.HandleFunc("POST /apps/scale", scaleApps)
 	log.Println("neuron écoute sur :8080")
-	err = http.ListenAndServe(":8080", nil)
+	protection := http.NewCrossOriginProtection()
+	err = http.ListenAndServe(":8080", protection.Handler(http.DefaultServeMux))
 	if err != nil {
 		log.Fatalf("démarrage du serveur : %v", err)
 	}
@@ -289,4 +293,98 @@ func systemNamespaces() []string {
 		}
 	}
 	return namespaces
+}
+
+const maxReplicas = 20
+
+type target struct {
+	Namespace string
+	Name      string
+}
+
+func parseTargets(values []string) ([]target, error) {
+	if len(values) == 0 {
+		return nil, fmt.Errorf("aucune app sélectionnée")
+	}
+	targets := make([]target, 0, len(values))
+	for _, value := range values {
+		namespace, name, found := strings.Cut(value, "/")
+		if !found || len(validation.IsDNS1123Label(namespace)) > 0 || len(validation.IsDNS1123Subdomain(name)) > 0 {
+			return nil, fmt.Errorf("app « %s » invalide", value)
+		}
+		if !appsWatcher.Exists(namespace, name) {
+			return nil, fmt.Errorf("app « %s » introuvable", value)
+		}
+		targets = append(targets, target{Namespace: namespace, Name: name})
+	}
+	return targets, nil
+}
+
+func restartApps(w http.ResponseWriter, r *http.Request) {
+	err := r.ParseForm()
+	if err != nil {
+		http.Error(w, "formulaire illisible", http.StatusBadRequest)
+		return
+	}
+	targets, err := parseTargets(r.PostForm["app"])
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	var failed []string
+	for _, t := range targets {
+		err := kube.Restart(r.Context(), kubeClient, t.Namespace, t.Name)
+		if err != nil {
+			log.Printf("redémarrage de %s/%s : %v", t.Namespace, t.Name, err)
+			failed = append(failed, t.Namespace+"/"+t.Name)
+		}
+	}
+	actionResult(w, failed)
+}
+
+func scaleApps(w http.ResponseWriter, r *http.Request) {
+	err := r.ParseForm()
+	if err != nil {
+		http.Error(w, "formulaire illisible", http.StatusBadRequest)
+		return
+	}
+	targets, err := parseTargets(r.PostForm["app"])
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	values := r.PostForm["replicas"]
+	if len(values) != len(targets) {
+		http.Error(w, "nombre de replicas manquant", http.StatusBadRequest)
+		return
+	}
+
+	replicas := make([]int32, len(values))
+	for i, value := range values {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 0 || n > maxReplicas {
+			http.Error(w, fmt.Sprintf("nombre de replicas invalide : entre 0 et %d", maxReplicas), http.StatusBadRequest)
+			return
+		}
+		replicas[i] = int32(n)
+	}
+
+	var failed []string
+	for i, t := range targets {
+		err := kube.Scale(r.Context(), kubeClient, t.Namespace, t.Name, replicas[i])
+		if err != nil {
+			log.Printf("scale de %s/%s à %d : %v", t.Namespace, t.Name, replicas[i], err)
+			failed = append(failed, t.Namespace+"/"+t.Name)
+		}
+	}
+	actionResult(w, failed)
+}
+
+func actionResult(w http.ResponseWriter, failed []string) {
+	if len(failed) > 0 {
+		http.Error(w, "l'action a échoué pour : "+strings.Join(failed, ", "), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -8,7 +8,11 @@ const empty = document.getElementById("apps-empty");
 const chips = document.querySelectorAll("[data-filter]");
 const live = document.getElementById("live");
 
-const view = { filter: "all", closed: new Set() };
+const toolbar = document.getElementById("toolbar");
+const toolbarSpacer = document.getElementById("tb-spacer");
+const toolbarCount = document.getElementById("tb-count");
+
+const view = { filter: "all", closed: new Set(), selected: new Set() };
 
 function plural(n, one, many) {
     return n + " " + (n > 1 ? many : one);
@@ -37,11 +41,20 @@ function apply() {
             const inScope = view.filter === "all" ? showSystem.checked || !system : state === view.filter;
             const matches = !query || row.dataset.name.includes(query) || ns.includes(query);
             row.hidden = !(inScope && matches);
+            if (row.hidden) view.selected.delete(row.dataset.key);
+            row.querySelector(".sel-app").checked = view.selected.has(row.dataset.key);
+            row.classList.toggle("selected", view.selected.has(row.dataset.key));
             if (!row.hidden) {
                 visible++;
                 if (state === "warn") issues++;
             }
         }
+
+        const visibleRows = [...group.querySelectorAll(".app-row:not([hidden])")];
+        const selectedRows = visibleRows.filter((row) => view.selected.has(row.dataset.key)).length;
+        const nsBox = group.querySelector(".sel-ns");
+        nsBox.checked = visibleRows.length > 0 && selectedRows === visibleRows.length;
+        nsBox.indeterminate = selectedRows > 0 && selectedRows < visibleRows.length;
 
         const open = !view.closed.has(ns) || query !== "";
         group.hidden = visible === 0;
@@ -62,6 +75,13 @@ function apply() {
     systemAlert.hidden = showSystem.checked || view.filter !== "all" || systemIssues === 0;
     systemAlertLabel.textContent = plural(systemIssues, "app système en attente", "apps système en attente");
     empty.hidden = anyVisible;
+
+    for (const key of [...view.selected]) {
+        if (!groupsRoot.querySelector(`.app-row[data-key="${CSS.escape(key)}"]`)) view.selected.delete(key);
+    }
+    toolbar.hidden = view.selected.size === 0;
+    toolbarSpacer.hidden = toolbar.hidden;
+    toolbarCount.textContent = plural(view.selected.size, "app sélectionnée", "apps sélectionnées");
 }
 
 for (const chip of chips) {
@@ -81,6 +101,26 @@ groupsRoot.addEventListener("click", (event) => {
     apply();
 });
 
+groupsRoot.addEventListener("change", (event) => {
+    if (event.target.matches(".sel-app")) {
+        const key = event.target.closest(".app-row").dataset.key;
+        if (event.target.checked) view.selected.add(key);
+        else view.selected.delete(key);
+    } else if (event.target.matches(".sel-ns")) {
+        const rows = event.target.closest(".ns-group").querySelectorAll(".app-row:not([hidden])");
+        for (const row of rows) {
+            if (event.target.checked) view.selected.add(row.dataset.key);
+            else view.selected.delete(row.dataset.key);
+        }
+    }
+    apply();
+});
+
+document.getElementById("tb-clear").addEventListener("click", () => {
+    view.selected.clear();
+    apply();
+});
+
 search.addEventListener("input", apply);
 showSystem.addEventListener("change", apply);
 systemAlert.addEventListener("click", () => {
@@ -97,3 +137,200 @@ events.onmessage = (event) => {
 };
 
 apply();
+
+const dialog = document.getElementById("action-dialog");
+const dlg = {
+    box: document.getElementById("dlg-box"),
+    title: document.getElementById("dlg-title"),
+    desc: document.getElementById("dlg-desc"),
+    presets: document.getElementById("dlg-presets"),
+    rows: document.getElementById("dlg-rows"),
+    warning: document.getElementById("dlg-warning"),
+    warningText: document.getElementById("dlg-warning-text"),
+    typing: document.getElementById("dlg-typing"),
+    word: document.getElementById("dlg-word"),
+    input: document.getElementById("dlg-input"),
+    error: document.getElementById("dlg-error"),
+    confirm: document.getElementById("dlg-confirm"),
+};
+let action = null;
+
+function squares(container, total, ready, kind) {
+    container.replaceChildren();
+    for (let i = 0; i < total; i++) {
+        const pod = document.createElement("span");
+        pod.className = "pod pod-" + (kind || (i < ready ? "ready" : "pending"));
+        container.append(pod);
+    }
+    if (total === 0) {
+        const none = document.createElement("span");
+        none.className = "no-pods";
+        none.textContent = "aucun";
+        container.append(none);
+    }
+}
+
+function openAction(kind) {
+    const apps = [];
+    for (const key of view.selected) {
+        const row = groupsRoot.querySelector(`.app-row[data-key="${CSS.escape(key)}"]`);
+        if (!row) continue;
+        const group = row.closest(".ns-group");
+        apps.push({
+            key,
+            ns: group.dataset.ns,
+            name: row.dataset.name,
+            system: group.dataset.system === "true",
+            desired: Number(row.dataset.desired),
+            ready: row.querySelectorAll(".pod-ready").length,
+            pods: row.querySelectorAll(".pod").length,
+            target: Number(row.dataset.desired),
+        });
+    }
+    if (apps.length === 0) return;
+    action = { kind, apps, busy: false };
+
+    dlg.rows.replaceChildren();
+    for (const app of apps) {
+        const line = document.createElement("div");
+        line.className = "dlg-row";
+
+        const label = document.createElement("div");
+        label.className = "dlg-app";
+        const name = document.createElement("span");
+        name.textContent = app.name;
+        const ns = document.createElement("small");
+        ns.textContent = app.ns + (app.system ? " · système" : "");
+        label.append(name, ns);
+
+        app.preview = document.createElement("span");
+        app.preview.className = "pods";
+        line.append(label, app.preview);
+
+        if (kind === "scale") {
+            const stepper = document.createElement("div");
+            stepper.className = "dlg-stepper";
+            stepper.setAttribute("role", "group");
+            stepper.setAttribute("aria-label", "Nombre de pods pour " + app.name);
+            app.minus = stepButton("Un pod de moins", "M5 12 L19 12", () => setTarget(app, app.target - 1));
+            app.value = document.createElement("span");
+            app.value.className = "dlg-value";
+            const plus = stepButton("Un pod de plus", "M5 12 L19 12 M12 5 L12 19", () => setTarget(app, app.target + 1));
+            stepper.append(app.minus, app.value, plus);
+            line.append(stepper);
+        }
+        dlg.rows.append(line);
+    }
+
+    dlg.presets.hidden = !(kind === "scale" && apps.length > 1);
+    dlg.input.value = "";
+    dlg.error.hidden = true;
+    refreshAction();
+    dialog.showModal();
+}
+
+function stepButton(label, path, onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "dlg-step";
+    button.setAttribute("aria-label", label);
+    button.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${path}"></path></svg>`;
+    button.addEventListener("click", onClick);
+    return button;
+}
+
+function setTarget(app, n) {
+    app.target = Math.max(0, Math.min(MAX_REPLICAS, n));
+    refreshAction();
+}
+
+const MAX_REPLICAS = 20;
+
+function refreshAction() {
+    const { kind, apps } = action;
+    const isScale = kind === "scale";
+    const changed = apps.filter((app) => app.target !== app.desired);
+    const stops = apps.filter((app) => app.desired > 0 && app.target === 0);
+    const danger = isScale && stops.length > 0;
+    const system = apps.filter((app) => app.system);
+    const needsTyping = system.length > 0 || danger;
+    const word = apps.length > 1 ? "confirmer" : apps[0].name;
+
+    for (const app of apps) {
+        if (isScale) {
+            squares(app.preview, app.target, Math.min(app.ready, app.target));
+            app.value.textContent = app.desired + " → " + app.target;
+            app.value.dataset.change = app.target === app.desired ? "none" : app.target === 0 ? "stop" : "change";
+            app.minus.disabled = app.target === 0;
+        } else {
+            squares(app.preview, app.pods, 0, "term");
+        }
+    }
+
+    const pods = apps.reduce((n, app) => n + app.pods, 0);
+    if (isScale) {
+        dlg.title.textContent = danger ? "ARRÊTER ?" : "SCALE";
+        dlg.desc.textContent = danger
+            ? plural(stops.length, "app sera arrêtée", "apps seront arrêtées") + " : plus aucun pod, elles ne répondront plus jusqu'à ce que tu les relances."
+            : "Choisis le nombre de pods voulu pour chaque app. Les nouveaux pods apparaissent en attente, puis prêts une fois démarrés.";
+        dlg.confirm.textContent = changed.length === 0 ? "aucun changement" : "appliquer (" + changed.length + ")";
+    } else {
+        dlg.title.textContent = "REDÉMARRER ?";
+        dlg.desc.textContent = "Kubernetes recrée les pods un par un (rollout restart) : " + plural(pods, "pod", "pods") + " sur " + plural(apps.length, "app", "apps") + ". Une app à un seul pod est indisponible quelques secondes.";
+        dlg.confirm.textContent = "redémarrer (" + apps.length + ")";
+    }
+
+    dlg.warning.hidden = system.length === 0;
+    dlg.warningText.textContent = system.length === 1
+        ? system[0].name + " est une app système : une erreur ici peut couper d'autres apps, voire tout le cluster."
+        : plural(system.length, "app système", "apps système") + " dans la sélection : une erreur ici peut couper d'autres apps, voire tout le cluster.";
+    dlg.typing.hidden = !needsTyping;
+    dlg.word.textContent = word;
+
+    dlg.box.classList.toggle("danger", danger);
+    dlg.confirm.disabled = action.busy || (isScale && changed.length === 0) || (needsTyping && dlg.input.value.trim() !== word);
+}
+
+async function submitAction() {
+    const { kind, apps } = action;
+    const body = new URLSearchParams();
+    for (const app of apps) {
+        if (kind === "scale" && app.target === app.desired) continue;
+        body.append("app", app.key);
+        if (kind === "scale") body.append("replicas", String(app.target));
+    }
+
+    action.busy = true;
+    dlg.error.hidden = true;
+    refreshAction();
+    dlg.confirm.textContent = "en cours…";
+    try {
+        const response = await fetch("/apps/" + kind, { method: "POST", body });
+        if (!response.ok) {
+            throw new Error((await response.text()).trim() || "erreur " + response.status);
+        }
+        dialog.close();
+        view.selected.clear();
+        apply();
+    } catch (err) {
+        dlg.error.textContent = err.message;
+        dlg.error.hidden = false;
+        action.busy = false;
+        refreshAction();
+    }
+}
+
+document.getElementById("tb-restart").addEventListener("click", () => openAction("restart"));
+document.getElementById("tb-scale").addEventListener("click", () => openAction("scale"));
+document.getElementById("dlg-cancel").addEventListener("click", () => dialog.close());
+dlg.confirm.addEventListener("click", submitAction);
+dlg.input.addEventListener("input", refreshAction);
+dlg.presets.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-preset]");
+    if (!button) return;
+    for (const app of action.apps) app.target = Number(button.dataset.preset);
+    refreshAction();
+});
+dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+});
