@@ -1,0 +1,81 @@
+/* Polices */
+@font-face {
+    font-family: "Press Start 2P";
+    src: url("/static/fonts/press-start-2p-400.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+}
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("/static/fonts/jetbrains-mono-400.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+}
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("/static/fonts/jetbrains-mono-600.woff2") format("woff2");
+    font-weight: 600;
+    font-display: swap;
+}
+
+/* Couleurs et réglages de Pico */
+:root[data-theme="dark"] {
+    --neon: #b04bff;
+    --neon-pink: #ff5ec4;
+    --neon-green: #00ffaa;
+
+    --pico-font-family: "JetBrains Mono", ui-monospace, monospace;
+    --pico-border-radius: 0;
+    --pico-background-color: transparent;
+    --pico-color: #e9dcff;
+    --pico-muted-color: #b9a3d9;
+    --pico-h1-color: #ffffff;
+
+    --pico-card-background-color: rgba(20, 8, 40, 0.85);
+    --pico-card-sectioning-background-color: rgba(176, 75, 255, 0.08);
+
+    --pico-form-element-background-color: #0c0518;
+    --pico-form-element-border-color: rgba(176, 75, 255, 0.45);
+    --pico-form-element-focus-color: var(--neon);
+
+    --pico-primary: var(--neon);
+    --pico-primary-background: var(--neon);
+    --pico-primary-border: var(--neon);
+    --pico-primary-hover: var(--neon-pink);
+    --pico-primary-hover-background: var(--neon-pink);
+    --pico-primary-hover-border: var(--neon-pink);
+    --pico-primary-inverse: #ffffff;
+}
+
+/* Fond : dégradé violet et lignes de scan */
+body {
+    min-height: 100vh;
+    background:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+        linear-gradient(0deg, #06030d 0%, #1a0633 100%);
+    background-attachment: fixed;
+}
+
+/* Titres et boutons en police pixel */
+h1, button {
+    font-family: "Press Start 2P", monospace;
+}
+h1 {
+    font-size: 1.6rem;
+    line-height: 1.5;
+    text-shadow: 0 0 12px var(--neon), 0 0 28px rgba(255, 94, 196, 0.45);
+}
+
+/* Effet néon */
+button {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    box-shadow: 0 0 10px var(--neon), 0 0 24px rgba(176, 75, 255, 0.45);
+}
+button:hover {
+    box-shadow: 0 0 16px var(--neon-pink), 0 0 36px rgba(255, 94, 196, 0.55);
+}
+input:focus {
+    box-shadow: 0 0 0 1px var(--neon), 0 0 14px rgba(176, 75, 255, 0.5) !important;
+}
