@@ -23,6 +23,7 @@
     --neon: #b04bff;
     --neon-pink: #ff5ec4;
     --neon-green: #00ffaa;
+    --remove-width: 3.5rem;
 
     --pico-font-family: "JetBrains Mono", ui-monospace, monospace;
     --pico-font-family-monospace: "JetBrains Mono", ui-monospace, monospace;
@@ -180,10 +181,18 @@ canvas.net {
 }
 /* Lignes clé / valeur : toujours côte à côte, même sur téléphone */
 #rows .grid {
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: 1fr 1fr var(--remove-width);
+}
+@media (min-width: 768px) {
+    .meta-row {
+        grid-template-columns: 1fr 1fr var(--remove-width);
+    }
+    .meta-row > :last-child {
+        grid-column: span 2;
+    }
 }
 .remove-row {
-    width: auto;
+    width: var(--remove-width);
     padding: 0 1rem;
     height: calc(100% - var(--pico-spacing));
     font-size: 1.2rem;
