@@ -5,27 +5,58 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="stylesheet" href="/static/css/pico.min.css">
         <link rel="stylesheet" href="/static/css/neuron.css">
-        <title>{{ .Title }}</title>
+        <title>{{ .Title }} · Neuron</title>
     </head>
     <body>
-        <h1>{{ .Title }}</h1>
-        <form method="post" action="/seal">
-            <label> Namespace
-                <input name="namespace" required>
-            </label>
-            <label> Nom du secret
-                <input name="secret_name" required>
-            </label>
-            <label> Clé
-                <input name="key" required>
-            </label>
-            <label> Valeur
-                <input type="password" name="value" required>
-            </label>
-            <button type="submit">Sceller</button>
-        </form>
-        {{ if .YAML }}
-        <pre>{{ .YAML }}</pre>
-        {{ end }}
+        <div class="topbar">
+            <header class="container">
+                <nav>
+                    <ul>
+                        <li><a href="/" class="logo">NEURON</a></li>
+                    </ul>
+                    <ul>
+                        <li><a href="/seal" class="nav-link" aria-current="page">SECRETS</a></li>
+                    </ul>
+                </nav>
+            </header>
+        </div>
+
+        <main class="container narrow">
+            <hgroup>
+                <h1>SCELLER UN SECRET</h1>
+                <p>&gt; chiffré avec le certificat public du contrôleur. copie le résultat dans ton dépôt_</p>
+            </hgroup>
+
+            <article class="card">
+                <form method="post" action="/seal">
+                    <div class="grid">
+                        <label>namespace
+                            <input name="namespace" placeholder="paperless" required>
+                        </label>
+                        <label>nom du secret
+                            <input name="secret_name" placeholder="paperless-db" required>
+                        </label>
+                    </div>
+                    <div class="grid">
+                        <label>clé
+                            <input name="key" placeholder="password" required>
+                        </label>
+                        <label>valeur
+                            <input type="password" name="value" placeholder="••••••••" required>
+                        </label>
+                    </div>
+                    <button type="submit">Sceller</button>
+                </form>
+            </article>
+
+            {{ if .YAML }}
+            <article class="card card-ok">
+                <header>
+                    <strong class="ok">▶ SEALED OK</strong>
+                </header>
+                <pre class="yaml">{{ .YAML }}</pre>
+            </article>
+            {{ end }}
+        </main>
     </body>
 </html>

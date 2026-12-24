@@ -79,3 +79,58 @@ button:hover {
 input:focus {
     box-shadow: 0 0 0 1px var(--neon), 0 0 14px rgba(176, 75, 255, 0.5) !important;
 }
+
+/* Barre du haut */
+.topbar {
+    border-bottom: 1px solid rgba(176, 75, 255, 0.4);
+    background: rgba(0, 0, 0, 0.45);
+}
+.logo {
+    font-family: "Press Start 2P", monospace;
+    font-size: 0.9rem;
+    color: #ffffff;
+    text-shadow: 0 0 10px var(--neon);
+}
+.nav-link {
+    font-family: "Press Start 2P", monospace;
+    font-size: 0.65rem;
+    color: #8f7bb0;
+}
+.nav-link[aria-current="page"] {
+    color: #ffffff;
+    border-bottom: 2px solid var(--neon-pink);
+}
+
+/* Contenu centré, moins large que celui de Pico par défaut */
+.narrow {
+    max-width: 860px;
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+}
+
+/* Cartes */
+.card {
+    border: 1px solid rgba(176, 75, 255, 0.4);
+    box-shadow: 0 0 24px rgba(176, 75, 255, 0.15);
+}
+.card-ok {
+    border-color: rgba(0, 255, 170, 0.45);
+    box-shadow: 0 0 24px rgba(0, 255, 170, 0.12);
+}
+.ok {
+    font-family: "Press Start 2P", monospace;
+    font-size: 0.7rem;
+    color: var(--neon-green);
+    text-shadow: 0 0 8px rgba(0, 255, 170, 0.6);
+}
+
+/* Bloc YAML */
+.yaml {
+    margin: 0;
+    padding: 1rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+    background: #07030f;
+    color: #d8a6ff;
+    border: 1px solid rgba(176, 75, 255, 0.25);
+}
