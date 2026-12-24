@@ -180,7 +180,17 @@ canvas.net {
 }
 /* Lignes clé / valeur : toujours côte à côte, même sur téléphone */
 #rows .grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr auto;
+}
+.remove-row {
+    width: auto;
+    padding: 0 1rem;
+    height: calc(100% - var(--pico-spacing));
+    font-size: 1.2rem;
+    line-height: 1;
+}
+.remove-row:disabled {
+    opacity: 0.25;
 }
 .logo svg {
     color: var(--neon);
