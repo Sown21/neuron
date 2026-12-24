@@ -67,13 +67,13 @@ h1 {
 }
 
 /* Effet néon */
-button {
+button:not(.outline) {
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     box-shadow: 0 0 10px var(--neon), 0 0 24px rgba(176, 75, 255, 0.45);
 }
-button:hover {
+button:not(.outline):hover {
     box-shadow: 0 0 16px var(--neon-pink), 0 0 36px rgba(255, 94, 196, 0.55);
 }
 input:focus {
@@ -134,3 +134,36 @@ input:focus {
     color: #d8a6ff;
     border: 1px solid rgba(176, 75, 255, 0.25);
 }
+
+/* Fond animé */
+canvas.net {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+}
+
+/* En-tête de la carte résultat */
+.result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+}
+.result-header button {
+    margin: 0;
+    width: auto;
+}apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: test
+  namespace: test
+spec:
+  encryptedData:
+    test: AgAbWpFpA3+dqpn/an1CYjfc0qosEs/FS6dtR02tWB0qT9XHjxGhyC3LWckRGwSpHWH9FU2ilemuFvJCxrTIlnuy4WdI83eEzMzCs656HMUHfLKgmholbHLMe0z2IfbTinjdg6vIMJFqy2lbxefN+Hiijq7bvCwrqkk61QFUNDf+vWKTr8GQJ9DkhmymL+yh2gsZjM2XzM9RHIbMkGbLEtaVe2oESOhx2RcTUIDUKCF7ilaDRl1rpfyXmnecpb7MRByFelkRuJHzdRxnT7Pisc8Bwf/0CPXq59ALGlHUT5j8wYERTRzDNuiKdEAxXVg+fPAr0Wd+UiYOTCqWwlDU6jLDYhhLG6k6tU0NrR7aMxm4xb/iF9ZWnSzPx6FJsVkXdS4JeZcOSsbXC0hqDTi461mI4J8gwNleswbfvkWnhIJi0WtApVttv+nFDVtxCdJ6z5PtE552yaGbs5ciml5xI5dFwlBW4V2ao0YqsVD5eW0ZgLaCbcQczTlQ1MG9UnAxSJC1z/1St6Kzv4zIfTx/Cf9yasvCNQmsyIR0/U5bcv0s97eROH4oDud3xTTa8GG98AjZRfAjCNX79TrKcjveXIva5VbOCJCWRR+kRN4Q5rwnIQ1w962OXGYezr5UpJrI4P676FH3rxvoLp97jOahD8xHAMMU/phA/Z/ciSJzD4AtTlFnAq1cEcYS1QN5qG5c/6wt9Dfw
+  template:
+    metadata:
+      name: test
+      namespace: test

@@ -8,6 +8,7 @@
         <title>{{ .Title }} · Neuron</title>
     </head>
     <body>
+        <canvas class="net" aria-hidden="true"></canvas>
         <div class="topbar">
             <header class="container">
                 <nav>
@@ -51,12 +52,15 @@
 
             {{ if .YAML }}
             <article class="card card-ok">
-                <header>
+                <header class="result-header">
                     <strong class="ok">▶ SEALED OK</strong>
+                    <button type="button" class="secondary outline" data-copy="#yaml">copier</button>
                 </header>
-                <pre class="yaml">{{ .YAML }}</pre>
+                <pre class="yaml" id="yaml">{{ .YAML }}</pre>
             </article>
             {{ end }}
         </main>
+        <script src="/static/js/neural-bg.js"></script>
+        <script src="/static/js/copy.js"></script>
     </body>
 </html>
