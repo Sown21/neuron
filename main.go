@@ -4,13 +4,14 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/Sown21/neuron/seal"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
-const certURL = "http://localhost:8081/v1/cert.pem"
+var certURL string
 
 type IndexData struct {
 	Title string
@@ -22,6 +23,11 @@ type SealData struct {
 }
 
 func main() {
+	certURL = os.Getenv("CERT_URL")
+	if certURL == "" {
+		log.Fatal("la variable d'environnement CERT_URL est obligatoire")
+	}
+
 	http.HandleFunc("GET /{$}", getIndex)
 	http.HandleFunc("GET /seal", getSeal)
 	http.HandleFunc("POST /seal", sealSecret)
@@ -94,15 +100,15 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		invalidFields = append(invalidFields, "namespace (minuscules, chiffres et « - », 63 caractères max)")
 	}
 	if len(validation.IsDNS1123Subdomain(secret)) > 0 {
-			invalidFields = append(invalidFields, "nom du secret (minuscules, chiffres, « - » et « . », 253 caractères max)")
+		invalidFields = append(invalidFields, "nom du secret (minuscules, chiffres, « - » et « . », 253 caractères max)")
 	}
 	if len(validation.IsConfigMapKey(key)) > 0 {
-			invalidFields = append(invalidFields, "clé (lettres, chiffres, « - », « _ » et « . »)")
+		invalidFields = append(invalidFields, "clé (lettres, chiffres, « - », « _ » et « . »)")
 	}
 
 	if len(invalidFields) > 0 {
-			http.Error(w, "champs invalides : "+strings.Join(invalidFields, " ; "), http.StatusBadRequest)
-			return
+		http.Error(w, "champs invalides : "+strings.Join(invalidFields, " ; "), http.StatusBadRequest)
+		return
 	}
 
 	cert, err := seal.FetchCert(certURL)
