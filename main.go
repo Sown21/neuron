@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Sown21/neuron/seal"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 const certURL = "http://localhost:8081/v1/cert.pem"
@@ -65,6 +66,8 @@ func getSeal(w http.ResponseWriter, r *http.Request) {
 
 func sealSecret(w http.ResponseWriter, r *http.Request) {
 	var missingFields []string
+	var invalidFields []string
+
 	namespace := strings.TrimSpace(r.FormValue("namespace"))
 	if namespace == "" {
 		missingFields = append(missingFields, "namespace")
@@ -85,6 +88,21 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 	if len(missingFields) > 0 {
 		http.Error(w, "champs obligatoires manquants : "+strings.Join(missingFields, ", "), http.StatusBadRequest)
 		return
+	}
+
+	if len(validation.IsDNS1123Label(namespace)) > 0 {
+		invalidFields = append(invalidFields, "namespace (minuscules, chiffres et « - », 63 caractères max)")
+	}
+	if len(validation.IsDNS1123Subdomain(secret)) > 0 {
+			invalidFields = append(invalidFields, "nom du secret (minuscules, chiffres, « - » et « . », 253 caractères max)")
+	}
+	if len(validation.IsConfigMapKey(key)) > 0 {
+			invalidFields = append(invalidFields, "clé (lettres, chiffres, « - », « _ » et « . »)")
+	}
+
+	if len(invalidFields) > 0 {
+			http.Error(w, "champs invalides : "+strings.Join(invalidFields, " ; "), http.StatusBadRequest)
+			return
 	}
 
 	cert, err := seal.FetchCert(certURL)
