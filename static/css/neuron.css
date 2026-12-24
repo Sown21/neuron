@@ -155,15 +155,15 @@ canvas.net {
 .result-header button {
     margin: 0;
     width: auto;
-}apiVersion: bitnami.com/v1alpha1
-kind: SealedSecret
-metadata:
-  name: test
-  namespace: test
-spec:
-  encryptedData:
-    test: AgAbWpFpA3+dqpn/an1CYjfc0qosEs/FS6dtR02tWB0qT9XHjxGhyC3LWckRGwSpHWH9FU2ilemuFvJCxrTIlnuy4WdI83eEzMzCs656HMUHfLKgmholbHLMe0z2IfbTinjdg6vIMJFqy2lbxefN+Hiijq7bvCwrqkk61QFUNDf+vWKTr8GQJ9DkhmymL+yh2gsZjM2XzM9RHIbMkGbLEtaVe2oESOhx2RcTUIDUKCF7ilaDRl1rpfyXmnecpb7MRByFelkRuJHzdRxnT7Pisc8Bwf/0CPXq59ALGlHUT5j8wYERTRzDNuiKdEAxXVg+fPAr0Wd+UiYOTCqWwlDU6jLDYhhLG6k6tU0NrR7aMxm4xb/iF9ZWnSzPx6FJsVkXdS4JeZcOSsbXC0hqDTi461mI4J8gwNleswbfvkWnhIJi0WtApVttv+nFDVtxCdJ6z5PtE552yaGbs5ciml5xI5dFwlBW4V2ao0YqsVD5eW0ZgLaCbcQczTlQ1MG9UnAxSJC1z/1St6Kzv4zIfTx/Cf9yasvCNQmsyIR0/U5bcv0s97eROH4oDud3xTTa8GG98AjZRfAjCNX79TrKcjveXIva5VbOCJCWRR+kRN4Q5rwnIQ1w962OXGYezr5UpJrI4P676FH3rxvoLp97jOahD8xHAMMU/phA/Z/ciSJzD4AtTlFnAq1cEcYS1QN5qG5c/6wt9Dfw
-  template:
-    metadata:
-      name: test
-      namespace: test
+}
+
+/* Boutons du formulaire côte à côte */
+.actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.actions button {
+    width: auto;
+    margin: 0;
+}

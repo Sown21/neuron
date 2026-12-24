@@ -38,15 +38,19 @@
                             <input name="secret_name" placeholder="paperless-db" required>
                         </label>
                     </div>
-                    <div class="grid">
-                        <label>clé
-                            <input name="key" placeholder="password" required>
-                        </label>
-                        <label>valeur
-                            <input type="password" name="value" placeholder="••••••••" required>
-                        </label>
+                    <fieldset>
+                        <legend>clé / valeur</legend>
+                        <div id="rows">
+                            <div class="grid">
+                                <input name="key" aria-label="Clé" placeholder="password" required>
+                                <input type="password" name="value" aria-label="Valeur" placeholder="••••••••" required>
+                            </div>
+                        </div>
+                    </fieldset>
+                    <div class="actions">
+                        <button type="button" class="secondary outline" id="add-row">+ ajouter</button>
+                        <button type="submit">Sceller</button>
                     </div>
-                    <button type="submit">Sceller</button>
                 </form>
             </article>
 
@@ -61,6 +65,7 @@
             {{ end }}
         </main>
         <script src="/static/js/neural-bg.js"></script>
+        <script src="/static/js/rows.js"></script>
         <script src="/static/js/copy.js"></script>
     </body>
 </html>
