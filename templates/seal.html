@@ -12,24 +12,30 @@
                 <p>&gt; chiffré avec le certificat public du contrôleur. copie le résultat dans ton dépôt_</p>
             </hgroup>
 
+            {{ if .Errors }}
+            <article class="card card-error" role="alert">
+                <strong class="err">▶ ERREUR</strong>
+                <ul>
+                    {{ range .Errors }}<li>{{ . }}</li>{{ end }}
+                </ul>
+                <p class="err-note">Par sécurité, les valeurs ne sont jamais renvoyées : ressaisis-les avant de sceller.</p>
+            </article>
+            {{ end }}
+
             <article class="card">
                 <form method="post" action="/seal">
                     <div class="grid meta-row">
                         <label>namespace
-                            <input name="namespace" placeholder="paperless" required>
+                            <input name="namespace" placeholder="paperless" value="{{ .Namespace }}" required>
                         </label>
                         <label>nom du secret
-                            <input name="secret_name" placeholder="paperless-db" required>
+                            <input name="secret_name" placeholder="paperless-db" value="{{ .SecretName }}" required>
                         </label>
                     </div>
                     <fieldset>
                         <legend>clé / valeur</legend>
                         <div id="rows">
-                            <div class="grid">
-                                <input name="key" aria-label="Clé" placeholder="password" required>
-                                <input type="password" name="value" aria-label="Valeur" placeholder="••••••••" required>
-                                <button type="button" class="secondary outline remove-row" aria-label="Retirer cette ligne" title="Retirer cette ligne">×</button>
-                            </div>
+                            {{ if .Keys }}{{ range .Keys }}{{ template "kv-row" . }}{{ end }}{{ else }}{{ template "kv-row" "" }}{{ end }}
                         </div>
                     </fieldset>
                     <div class="actions">
@@ -54,3 +60,11 @@
         <script src="/static/js/copy.js"></script>
     </body>
 </html>
+
+{{ define "kv-row" }}
+                            <div class="grid">
+                                <input name="key" aria-label="Clé" placeholder="password" value="{{ . }}" required>
+                                <input type="password" name="value" aria-label="Valeur" placeholder="••••••••" required>
+                                <button type="button" class="secondary outline remove-row" aria-label="Retirer cette ligne" title="Retirer cette ligne">×</button>
+                            </div>
+{{ end }}

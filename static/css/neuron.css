@@ -23,6 +23,7 @@
     --neon: #b04bff;
     --neon-accent: #ff5ec4;
     --neon-green: #00ffaa;
+    --neon-red: #ff4d6d;
     --remove-width: 3.5rem;
 
     --pico-font-family: "JetBrains Mono", ui-monospace, monospace;
@@ -203,4 +204,24 @@ canvas.net {
 }
 .logo img {
     display: block;
+}
+
+/* Carte d'erreur */
+.card-error {
+    border-color: rgba(255, 77, 109, 0.55);
+    box-shadow: 0 0 24px rgba(255, 77, 109, 0.15);
+}
+.card-error ul {
+    margin: 0.75rem 0;
+}
+.err {
+    font-family: "Press Start 2P", monospace;
+    font-size: 11px;
+    color: var(--neon-red);
+    text-shadow: 0 0 8px rgba(255, 77, 109, 0.6);
+}
+.err-note {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--pico-muted-color);
 }

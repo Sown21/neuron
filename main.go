@@ -26,8 +26,12 @@ type IndexData struct {
 }
 
 type SealData struct {
-	Title string
-	YAML  string
+	Title      string
+	YAML       string
+	Errors     []string
+	Namespace  string
+	SecretName string
+	Keys       []string
 }
 
 func main() {
@@ -49,13 +53,15 @@ func main() {
 	}
 }
 
-func render(w http.ResponseWriter, name string, data any) {
+func render(w http.ResponseWriter, status int, name string, data any) {
 	var buf bytes.Buffer
 	err := templates.ExecuteTemplate(&buf, name, data)
 	if err != nil {
 		internalError(w, "rendu du template "+name, err)
 		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	buf.WriteTo(w)
 }
 
@@ -65,11 +71,11 @@ func internalError(w http.ResponseWriter, action string, err error) {
 }
 
 func getIndex(w http.ResponseWriter, r *http.Request) {
-	render(w, "index.html", IndexData{Title: "Neuron"})
+	render(w, http.StatusOK, "index.html", IndexData{Title: "Neuron"})
 }
 
 func getSeal(w http.ResponseWriter, r *http.Request) {
-	render(w, "seal.html", SealData{Title: "Sceller un secret"})
+	render(w, http.StatusOK, "seal.html", SealData{Title: "Sceller un secret"})
 }
 
 func sealSecret(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +97,20 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var formKeys []string
+	for _, key := range keys {
+		formKeys = append(formKeys, strings.TrimSpace(key))
+	}
+	formErrors := func(errs []string) {
+		render(w, http.StatusBadRequest, "seal.html", SealData{
+			Title:      "Sceller un secret",
+			Errors:     errs,
+			Namespace:  namespace,
+			SecretName: secret,
+			Keys:       formKeys,
+		})
+	}
+
 	secretData := make(map[string]string)
 	for i := range keys {
 		key := strings.TrimSpace(keys[i])
@@ -100,30 +120,30 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if len(validation.IsConfigMapKey(key)) > 0 {
-			invalidFields = append(invalidFields, fmt.Sprintf("clé « %s » (lettres, chiffres, « - », « _ » et « . »)", key))
+			invalidFields = append(invalidFields, fmt.Sprintf("clé « %s » invalide : lettres, chiffres, « - », « _ » et « . »", key))
 			continue
 		}
 		if _, exists := secretData[key]; exists {
-			invalidFields = append(invalidFields, fmt.Sprintf("clé « %s » en double", key))
+			invalidFields = append(invalidFields, fmt.Sprintf("clé « %s » en double", key))
 			continue
 		}
 		secretData[key] = value
 	}
 
 	if len(missingFields) > 0 {
-		http.Error(w, "champs obligatoires manquants : "+strings.Join(missingFields, ", "), http.StatusBadRequest)
+		formErrors([]string{"champs obligatoires manquants : " + strings.Join(missingFields, ", ")})
 		return
 	}
 
 	if len(validation.IsDNS1123Label(namespace)) > 0 {
-		invalidFields = append(invalidFields, "namespace (minuscules, chiffres et « - », 63 caractères max)")
+		invalidFields = append(invalidFields, "namespace invalide : minuscules, chiffres et « - », 63 caractères max")
 	}
 	if len(validation.IsDNS1123Subdomain(secret)) > 0 {
-		invalidFields = append(invalidFields, "nom du secret (minuscules, chiffres, « - » et « . », 253 caractères max)")
+		invalidFields = append(invalidFields, "nom du secret invalide : minuscules, chiffres, « - » et « . », 253 caractères max")
 	}
 
 	if len(invalidFields) > 0 {
-		http.Error(w, "champs invalides : "+strings.Join(invalidFields, " ; "), http.StatusBadRequest)
+		formErrors(invalidFields)
 		return
 	}
 
@@ -168,5 +188,5 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	render(w, "seal.html", SealData{Title: "Sceller un secret", YAML: yamlOutput})
+	render(w, http.StatusOK, "seal.html", SealData{Title: "Sceller un secret", YAML: yamlOutput})
 }
