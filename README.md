@@ -1,3 +1,5 @@
+<img src="static/img/neuron.svg" alt="" width="96">
+
 # Neuron
 
 Interface web de mon homelab k3s, dans un style rétro néon.

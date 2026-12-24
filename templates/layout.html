@@ -3,6 +3,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="stylesheet" href="/static/css/pico.min.css">
         <link rel="stylesheet" href="/static/css/neuron.css">
+        <link rel="icon" type="image/svg+xml" href="/static/img/neuron.svg">
         <title>{{ . }}</title>
 {{ end }}
 
@@ -12,7 +13,7 @@
             <header class="container">
                 <nav>
                     <ul>
-                        <li><a href="/" class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><rect x="4" y="10" width="16" height="11"></rect><path d="M8 10V6h8v4"></path></svg>NEURON</a></li>
+                        <li><a href="/" class="logo"><img src="/static/img/neuron.svg" alt="" width="34" height="34">NEURON</a></li>
                     </ul>
                     <ul>
                         <li><a href="/seal" class="nav-link"{{ if eq . "seal" }} aria-current="page"{{ end }}>SECRETS</a></li>

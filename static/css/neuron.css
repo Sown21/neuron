@@ -201,6 +201,6 @@ canvas.net {
 .remove-row:disabled {
     opacity: 0.25;
 }
-.logo svg {
-    color: var(--neon);
+.logo img {
+    display: block;
 }
