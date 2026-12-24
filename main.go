@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"embed"
 	"fmt"
 	"html/template"
 	"log"
@@ -16,6 +17,9 @@ import (
 var certURL string
 
 var templates *template.Template
+
+//go:embed templates static
+var files embed.FS
 
 type IndexData struct {
 	Title string
@@ -32,9 +36,9 @@ func main() {
 		log.Fatal("la variable d'environnement CERT_URL est obligatoire")
 	}
 
-	templates = template.Must(template.ParseGlob("templates/*.html"))
+	templates = template.Must(template.ParseFS(files, "templates/*.html"))
 
-	http.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
+	http.Handle("GET /static/", http.FileServerFS(files))
 	http.HandleFunc("GET /{$}", getIndex)
 	http.HandleFunc("GET /seal", getSeal)
 	http.HandleFunc("POST /seal", sealSecret)
