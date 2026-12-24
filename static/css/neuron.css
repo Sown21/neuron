@@ -25,6 +25,7 @@
     --neon-green: #00ffaa;
 
     --pico-font-family: "JetBrains Mono", ui-monospace, monospace;
+    --pico-font-family-monospace: "JetBrains Mono", ui-monospace, monospace;
     --pico-border-radius: 0;
     --pico-background-color: transparent;
     --pico-color: #e9dcff;
@@ -56,19 +57,20 @@ body {
     background-attachment: fixed;
 }
 
-/* Titres et boutons en police pixel */
-h1, button {
+/* Titres et boutons principaux en police pixel */
+h1, button:not(.outline) {
     font-family: "Press Start 2P", monospace;
 }
 h1 {
-    font-size: 1.6rem;
+    font-size: clamp(16px, 4.5vw, 26px);
     line-height: 1.5;
+    overflow-wrap: anywhere;
     text-shadow: 0 0 12px var(--neon), 0 0 28px rgba(255, 94, 196, 0.45);
 }
 
 /* Effet néon */
 button:not(.outline) {
-    font-size: 0.75rem;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     box-shadow: 0 0 10px var(--neon), 0 0 24px rgba(176, 75, 255, 0.45);
@@ -86,14 +88,17 @@ input:focus {
     background: rgba(0, 0, 0, 0.45);
 }
 .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     font-family: "Press Start 2P", monospace;
-    font-size: 0.9rem;
+    font-size: 14px;
     color: #ffffff;
     text-shadow: 0 0 10px var(--neon);
 }
 .nav-link {
     font-family: "Press Start 2P", monospace;
-    font-size: 0.65rem;
+    font-size: 10px;
     color: #8f7bb0;
 }
 .nav-link[aria-current="page"] {
@@ -101,11 +106,15 @@ input:focus {
     border-bottom: 2px solid var(--neon-pink);
 }
 
-/* Contenu centré, moins large que celui de Pico par défaut */
+/* Contenu centré, moins large que celui de Pico sur grand écran */
 .narrow {
-    max-width: 860px;
     padding-top: 3rem;
     padding-bottom: 3rem;
+}
+@media (min-width: 1024px) {
+    .narrow {
+        max-width: 860px;
+    }
 }
 
 /* Cartes */
@@ -119,7 +128,7 @@ input:focus {
 }
 .ok {
     font-family: "Press Start 2P", monospace;
-    font-size: 0.7rem;
+    font-size: 11px;
     color: var(--neon-green);
     text-shadow: 0 0 8px rgba(0, 255, 170, 0.6);
 }
@@ -129,7 +138,7 @@ input:focus {
     margin: 0;
     padding: 1rem;
     white-space: pre-wrap;
-    word-break: break-all;
+    overflow-wrap: anywhere;
     background: #07030f;
     color: #d8a6ff;
     border: 1px solid rgba(176, 75, 255, 0.25);
@@ -155,6 +164,8 @@ canvas.net {
 .result-header button {
     margin: 0;
     width: auto;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.8rem;
 }
 
 /* Boutons du formulaire côte à côte */
@@ -166,4 +177,11 @@ canvas.net {
 .actions button {
     width: auto;
     margin: 0;
+}
+/* Lignes clé / valeur : toujours côte à côte, même sur téléphone */
+#rows .grid {
+    grid-template-columns: 1fr 1fr;
+}
+.logo svg {
+    color: var(--neon);
 }
