@@ -25,27 +25,25 @@ func SealValue(pubKey *rsa.PublicKey, namespace, name, value string) (string, er
 	return b64, nil
 }
 
-func BuildSealedSecret(namespace, name, key, sealedValue string) *v1alpha1.SealedSecret {
-	meta := metav1.ObjectMeta {
-		Name: 		name,
-		Namespace: 	namespace,
+func BuildSealedSecret(namespace, name string, encryptedData map[string]string) *v1alpha1.SealedSecret {
+	meta := metav1.ObjectMeta{
+		Name:      name,
+		Namespace: namespace,
 	}
 
-        return &v1alpha1.SealedSecret{
-                TypeMeta: metav1.TypeMeta{
-                        APIVersion: "bitnami.com/v1alpha1",
-                        Kind:       "SealedSecret",
-                },
-                ObjectMeta: meta,
-                Spec: v1alpha1.SealedSecretSpec{
-                        EncryptedData: map[string]string{
-                                key: sealedValue,
-                        },
-                        Template: v1alpha1.SecretTemplateSpec{
-                                ObjectMeta: meta,
-                        },
-                },
-        }
+	return &v1alpha1.SealedSecret{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "bitnami.com/v1alpha1",
+			Kind:       "SealedSecret",
+		},
+		ObjectMeta: meta,
+		Spec: v1alpha1.SealedSecretSpec{
+			EncryptedData: encryptedData,
+			Template: v1alpha1.SecretTemplateSpec{
+				ObjectMeta: meta,
+			},
+		},
+	}
 }
 
 func ToYAML(sealedSecret *v1alpha1.SealedSecret) (string, error) {

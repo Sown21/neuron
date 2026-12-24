@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -83,13 +84,30 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 	if secret == "" {
 		missingFields = append(missingFields, "nom du secret")
 	}
-	key := strings.TrimSpace(r.FormValue("key"))
-	if key == "" {
-		missingFields = append(missingFields, "clé")
+	keys := r.PostForm["key"]
+	values := r.PostForm["value"]
+	if len(keys) == 0 || len(keys) != len(values) {
+		http.Error(w, "lignes clé / valeur incomplètes", http.StatusBadRequest)
+		return
 	}
-	value := r.FormValue("value")
-	if value == "" {
-		missingFields = append(missingFields, "valeur")
+
+	secretData := make(map[string]string)
+	for i := range keys {
+		key := strings.TrimSpace(keys[i])
+		value := values[i]
+		if key == "" || value == "" {
+			missingFields = append(missingFields, fmt.Sprintf("clé / valeur ligne %d", i+1))
+			continue
+		}
+		if len(validation.IsConfigMapKey(key)) > 0 {
+			invalidFields = append(invalidFields, fmt.Sprintf("clé « %s » (lettres, chiffres, « - », « _ » et « . »)", key))
+			continue
+		}
+		if _, exists := secretData[key]; exists {
+			invalidFields = append(invalidFields, fmt.Sprintf("clé « %s » en double", key))
+			continue
+		}
+		secretData[key] = value
 	}
 
 	if len(missingFields) > 0 {
@@ -102,9 +120,6 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(validation.IsDNS1123Subdomain(secret)) > 0 {
 		invalidFields = append(invalidFields, "nom du secret (minuscules, chiffres, « - » et « . », 253 caractères max)")
-	}
-	if len(validation.IsConfigMapKey(key)) > 0 {
-		invalidFields = append(invalidFields, "clé (lettres, chiffres, « - », « _ » et « . »)")
 	}
 
 	if len(invalidFields) > 0 {
@@ -140,14 +155,18 @@ func sealSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sealedValue, err := seal.SealValue(rsaKey, namespace, secret, value)
-	if err != nil {
-		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
-		log.Printf("chiffrement de la valeur: %v", err)
-		return
+	encryptedData := make(map[string]string)
+	for key, value := range secretData {
+		sealedValue, err := seal.SealValue(rsaKey, namespace, secret, value)
+		if err != nil {
+			http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
+			log.Printf("chiffrement de la valeur de la clé %s: %v", key, err)
+			return
+		}
+		encryptedData[key] = sealedValue
 	}
 
-	sealedSecret := seal.BuildSealedSecret(namespace, secret, key, sealedValue)
+	sealedSecret := seal.BuildSealedSecret(namespace, secret, encryptedData)
 	yamlOutput, err := seal.ToYAML(sealedSecret)
 	if err != nil {
 		http.Error(w, "Erreur interne du server", http.StatusInternalServerError)
