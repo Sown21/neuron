@@ -225,3 +225,40 @@ canvas.net {
     font-size: 0.85rem;
     color: var(--pico-muted-color);
 }
+
+/* Page apps */
+.apps {
+    margin-bottom: 0;
+}
+.apps th {
+    color: var(--pico-muted-color);
+    font-weight: 400;
+}
+.apps .ns {
+    display: block;
+    font-size: 0.8rem;
+    color: #b9a3d9;
+}
+.apps .name {
+    overflow-wrap: anywhere;
+}
+.apps .replicas,
+.apps .state {
+    white-space: nowrap;
+}
+.apps .replicas {
+    font-variant-numeric: tabular-nums;
+}
+.state {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.state-ok {
+    color: var(--neon-green);
+}
+.state-warn {
+    color: var(--neon-accent);
+}
+.state-off {
+    color: var(--pico-muted-color);
+}

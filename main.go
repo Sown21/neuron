@@ -29,6 +29,11 @@ type IndexData struct {
 	Title string
 }
 
+type AppsData struct {
+	Title string
+	Apps  []kube.App
+}
+
 type SealData struct {
 	Title      string
 	YAML       string
@@ -52,16 +57,16 @@ func main() {
 		log.Fatalf("connexion à Kubernetes: %v", err)
 	}
 
-	version, err := kubeClient.Discovery().ServerVersion()
+	_, err = kubeClient.Discovery().ServerVersion()
 	if err != nil {
 		log.Fatalf("version du cluster: %v", err)
 	}
-	log.Printf("connecté à Kubernetes %s", version.GitVersion)
 
 	http.Handle("GET /static/", http.FileServerFS(files))
 	http.HandleFunc("GET /{$}", getIndex)
 	http.HandleFunc("GET /seal", getSeal)
 	http.HandleFunc("POST /seal", sealSecret)
+	http.HandleFunc("GET /apps", getApps)
 	log.Println("neuron écoute sur :8080")
 	err = http.ListenAndServe(":8080", nil)
 	if err != nil {
@@ -92,6 +97,15 @@ func getIndex(w http.ResponseWriter, r *http.Request) {
 
 func getSeal(w http.ResponseWriter, r *http.Request) {
 	render(w, http.StatusOK, "seal.html", SealData{Title: "Sceller un secret"})
+}
+
+func getApps(w http.ResponseWriter, r *http.Request) {
+	apps, err := kube.ListApps(r.Context(), kubeClient)
+	if err != nil {
+		internalError(w, "liste des apps", err)
+		return
+	}
+	render(w, http.StatusOK, "apps.html", AppsData{Title: "Apps", Apps: apps})
 }
 
 func sealSecret(w http.ResponseWriter, r *http.Request) {

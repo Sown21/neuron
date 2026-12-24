@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+    <head>
+        {{ template "head" (printf "%s · Neuron" .Title) }}
+    </head>
+    <body>
+        {{ template "topbar" "apps" }}
+
+        <main class="container narrow">
+            <hgroup>
+                <h1>APPS</h1>
+                <p>&gt; les deployments du cluster et leurs replicas_</p>
+            </hgroup>
+
+            <article class="card">
+                {{ if .Apps }}
+                <div class="overflow-auto">
+                    <table class="apps">
+                        <thead>
+                            <tr>
+                                <th scope="col">app</th>
+                                <th scope="col">replicas</th>
+                                <th scope="col">état</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{ range .Apps }}
+                            <tr>
+                                <td>
+                                    <span class="ns">{{ .Namespace }}</span>
+                                    <span class="name">{{ .Name }}</span>
+                                </td>
+                                <td class="replicas">{{ .Ready }}/{{ .Desired }}</td>
+                                <td>
+                                    {{ if eq .Desired 0 }}<span class="state state-off">arrêté</span>
+                                    {{ else if eq .Ready .Desired }}<span class="state state-ok">ok</span>
+                                    {{ else }}<span class="state state-warn">en attente</span>{{ end }}
+                                </td>
+                            </tr>
+                            {{ end }}
+                        </tbody>
+                    </table>
+                </div>
+                {{ else }}
+                <p>&gt; aucun deployment trouvé_</p>
+                {{ end }}
+            </article>
+        </main>
+        <script src="/static/js/neural-bg.js"></script>
+    </body>
+</html>

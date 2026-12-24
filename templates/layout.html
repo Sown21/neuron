@@ -16,6 +16,7 @@
                         <li><a href="/" class="logo"><img src="/static/img/neuron.svg" alt="" width="34" height="34">NEURON</a></li>
                     </ul>
                     <ul>
+                        <li><a href="/apps" class="nav-link"{{ if eq . "apps" }} aria-current="page"{{ end }}>APPS</a></li>
                         <li><a href="/seal" class="nav-link"{{ if eq . "seal" }} aria-current="page"{{ end }}>SECRETS</a></li>
                     </ul>
                 </nav>
