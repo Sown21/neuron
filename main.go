@@ -28,6 +28,7 @@ func main() {
 		log.Fatal("la variable d'environnement CERT_URL est obligatoire")
 	}
 
+	http.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	http.HandleFunc("GET /{$}", getIndex)
 	http.HandleFunc("GET /seal", getSeal)
 	http.HandleFunc("POST /seal", sealSecret)
