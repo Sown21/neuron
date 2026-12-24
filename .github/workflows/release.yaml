@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  build_push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Determine image tag
+        id: version
+        run: echo "TAG=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Build Docker image
+        run: docker build -t ghcr.io/sown21/neuron:${{ steps.version.outputs.TAG }} .
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Push Docker image
+        run: docker push ghcr.io/sown21/neuron:${{ steps.version.outputs.TAG }}
+
+      - name: Clone cluster repo
+        run: git clone https://Sown21:${{ secrets.CLUSTER_REPO_PAT }}@github.com/Sown21/cluster_k3s.git
+
+      - name: Update manifest with new image
+        run: |
+          cd cluster_k3s
+          sed -i "s|ghcr.io/sown21/neuron:.*|ghcr.io/sown21/neuron:${{ steps.version.outputs.TAG }}|g" services/neuron/deployment.yaml
+
+      - name: Commit and push updated manifest
+        run: |
+          cd cluster_k3s
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add services/neuron/deployment.yaml
+          git commit -m "ci: update neuron manifest with image tag ${{ steps.version.outputs.TAG }}"
+          git push
