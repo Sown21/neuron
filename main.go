@@ -10,13 +10,17 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Sown21/neuron/kube"
 	"github.com/Sown21/neuron/seal"
 	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/client-go/kubernetes"
 )
 
 var certURL string
 
 var templates *template.Template
+
+var kubeClient *kubernetes.Clientset
 
 //go:embed templates static
 var files embed.FS
@@ -42,12 +46,24 @@ func main() {
 
 	templates = template.Must(template.ParseFS(files, "templates/*.html"))
 
+	var err error
+	kubeClient, err = kube.NewClient()
+	if err != nil {
+		log.Fatalf("connexion à Kubernetes: %v", err)
+	}
+
+	version, err := kubeClient.Discovery().ServerVersion()
+	if err != nil {
+		log.Fatalf("version du cluster: %v", err)
+	}
+	log.Printf("connecté à Kubernetes %s", version.GitVersion)
+
 	http.Handle("GET /static/", http.FileServerFS(files))
 	http.HandleFunc("GET /{$}", getIndex)
 	http.HandleFunc("GET /seal", getSeal)
 	http.HandleFunc("POST /seal", sealSecret)
 	log.Println("neuron écoute sur :8080")
-	err := http.ListenAndServe(":8080", nil)
+	err = http.ListenAndServe(":8080", nil)
 	if err != nil {
 		log.Fatalf("démarrage du serveur : %v", err)
 	}
