@@ -42,5 +42,9 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add services/neuron/deployment.yaml
+          if git diff --cached --quiet; then
+            echo "Le manifest est déjà à la version ${{ steps.version.outputs.TAG }}"
+            exit 0
+          fi
           git commit -m "ci: update neuron manifest with image tag ${{ steps.version.outputs.TAG }}"
           git push
