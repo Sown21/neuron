@@ -34,8 +34,8 @@ type IndexData struct {
 }
 
 type AppsData struct {
-	Title string
-	Apps  []kube.App
+	Title  string
+	Groups []kube.Group
 }
 
 type SealData struct {
@@ -61,7 +61,7 @@ func main() {
 		log.Fatalf("connexion à Kubernetes: %v", err)
 	}
 
-	appsWatcher, err = kube.WatchApps(context.Background(), kubeClient)
+	appsWatcher, err = kube.WatchApps(context.Background(), kubeClient, systemNamespaces())
 	if err != nil {
 		log.Fatalf("surveillance des apps : %v", err)
 	}
@@ -105,12 +105,12 @@ func getSeal(w http.ResponseWriter, r *http.Request) {
 }
 
 func getApps(w http.ResponseWriter, r *http.Request) {
-	apps, err := appsWatcher.Apps()
+	groups, err := appsWatcher.Groups()
 	if err != nil {
 		internalError(w, "liste des apps", err)
 		return
 	}
-	render(w, http.StatusOK, "apps.html", AppsData{Title: "Apps", Apps: apps})
+	render(w, http.StatusOK, "apps.html", AppsData{Title: "Apps", Groups: groups})
 }
 
 func sealSecret(w http.ResponseWriter, r *http.Request) {
@@ -259,14 +259,34 @@ func appsEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 func renderAppRows() (string, error) {
-	apps, err := appsWatcher.Apps()
+	groups, err := appsWatcher.Groups()
 	if err != nil {
 		return "", err
 	}
 	var buf bytes.Buffer
-	err = templates.ExecuteTemplate(&buf, "apps-rows", apps)
+	err = templates.ExecuteTemplate(&buf, "apps-groups", groups)
 	if err != nil {
-		return "", fmt.Errorf("rendu du template apps-rows : %w", err)
+		return "", fmt.Errorf("rendu du template apps-groups : %w", err)
 	}
 	return strings.ReplaceAll(buf.String(), "\n", ""), nil
+}
+
+var defaultSystemNamespaces = []string{
+	"argocd", "cert-manager", "cloudflared", "cnpg-system", "kube-node-lease", "kube-public",
+	"kube-system", "local-path-storage", "longhorn-system", "monitoring", "system-upgrade", "traefik",
+}
+
+func systemNamespaces() []string {
+	value := os.Getenv("SYSTEM_NAMESPACES")
+	if value == "" {
+		return defaultSystemNamespaces
+	}
+	var namespaces []string
+	for _, ns := range strings.Split(value, ",") {
+		ns = strings.TrimSpace(ns)
+		if ns != "" {
+			namespaces = append(namespaces, ns)
+		}
+	}
+	return namespaces
 }

@@ -6,13 +6,13 @@ Interface web de mon homelab k3s, dans un style rétro néon.
 
 ## Fonctionnalités
 
-- **Apps** : la liste des Deployments du cluster, avec leurs replicas prêts / demandés et leur état, mise à jour en temps réel (informer Kubernetes + Server-Sent Events).
+- **Apps** : les Deployments du cluster regroupés par namespace, avec un carré par pod (nom et statut au survol), un filtre par état, une recherche et les namespaces système masqués par défaut (`SYSTEM_NAMESPACES` pour changer la liste). Tout est mis à jour en temps réel (informers Kubernetes + Server-Sent Events).
 - **Sceller un secret** : on saisit un namespace, un nom et des paires clé/valeur. Neuron chiffre les valeurs avec le certificat public du contrôleur Sealed Secrets, puis affiche le `SealedSecret` en YAML, prêt à copier dans le dépôt GitOps.
 
 ## Sécurité
 
 - Neuron n'utilise que le **certificat public** de Sealed Secrets : il ne peut déchiffrer aucun secret.
-- Côté API Kubernetes, son ServiceAccount n'a que `list` et `watch` sur les `deployments` : il ne lit ni les secrets, ni les pods, et ne peut rien modifier.
+- Côté API Kubernetes, son ServiceAccount n'a que `list` et `watch` sur les `deployments` et les `pods` : il ne lit pas les secrets et ne peut rien modifier.
 - L'interface est protégée par une authentification en amont (forwardAuth Authelia sur la route Traefik). Seuls les fichiers `/static/` sont publics.
 - Les valeurs saisies ne sont ni stockées ni écrites dans les logs.
 
@@ -59,7 +59,7 @@ L'image finale est `distroless/static-debian13:nonroot` : aucun shell, utilisate
 Les manifests vivent dans le dépôt GitOps du cluster (`services/neuron/`), déployés par Argo CD :
 
 - **Deployment** : image `ghcr.io/sown21/neuron:<version>`, `CERT_URL` en variable d'environnement, ServiceAccount `neuron`, `runAsNonRoot`, `readOnlyRootFilesystem`, `capabilities: drop: [ALL]`.
-- **RBAC** : un ClusterRole limité à `list` et `watch` sur `apps/deployments`, lié au ServiceAccount `neuron`.
+- **RBAC** : un ClusterRole limité à `list` et `watch` sur `apps/deployments` et `pods`, lié au ServiceAccount `neuron`.
 - **Service** : port 80 vers le port 8080 du pod.
 - **HTTPRoute** : exposition sur le LAN via le gateway Traefik, avec le Middleware forwardAuth d'Authelia.
 - **NetworkPolicies** : tout bloqué sauf le DNS, l'entrée depuis Traefik, la sortie vers le contrôleur Sealed Secrets sur le port 8080 et vers l'API Kubernetes.

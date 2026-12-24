@@ -9,46 +9,69 @@
         <main class="container narrow">
             <hgroup>
                 <h1>APPS</h1>
-                <p>&gt; les deployments du cluster et leurs replicas_ <span class="live" id="live">● direct</span></p>
+                <p>&gt; les deployments du cluster et leurs pods_ <span class="live" id="live">● direct</span></p>
             </hgroup>
 
-            <article class="card">
-                <div class="overflow-auto">
-                    <table class="apps">
-                        <thead>
-                            <tr>
-                                <th scope="col">app</th>
-                                <th scope="col">replicas</th>
-                                <th scope="col">état</th>
-                            </tr>
-                        </thead>
-                        <tbody id="apps-rows">
-                            {{ template "apps-rows" .Apps }}
-                        </tbody>
-                    </table>
+            <article class="card apps-tools">
+                <div class="apps-filters">
+                    <button type="button" class="chip" data-filter="all" aria-pressed="true">toutes</button>
+                    <button type="button" class="chip chip-ok" data-filter="ok" aria-pressed="false"><span data-count="ok">0</span> ok</button>
+                    <button type="button" class="chip chip-warn" data-filter="warn" aria-pressed="false"><span data-count="warn">0</span> en attente</button>
+                    <button type="button" class="chip chip-off" data-filter="off" aria-pressed="false"><span data-count="off">0</span> arrêtées</button>
+                    <input type="search" id="apps-search" class="apps-search" aria-label="Rechercher une app ou un namespace" placeholder="rechercher…">
+                </div>
+                <div class="apps-system">
+                    <label>
+                        <input type="checkbox" id="show-system">
+                        <span id="system-label">afficher le système</span>
+                    </label>
+                    <button type="button" class="system-alert" id="system-alert" hidden>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L22 20 L2 20 Z"></path><path d="M12 10 L12 14"></path><path d="M12 17 L12 17.01"></path></svg>
+                        <span id="system-alert-label"></span> · afficher
+                    </button>
                 </div>
             </article>
+
+            <article class="card apps-list">
+                <div id="apps-groups">
+                    {{ template "apps-groups" .Groups }}
+                </div>
+                <p class="apps-empty" id="apps-empty" hidden>&gt; aucune app ne correspond_</p>
+            </article>
+
+            <p class="apps-legend">
+                <span><span class="pod pod-ready"></span>pod prêt</span>
+                <span><span class="pod pod-pending"></span>pod en attente</span>
+                <span><span class="pod pod-term"></span>pod qui s'arrête</span>
+                <span>survole un pod pour voir son nom</span>
+            </p>
         </main>
         <script src="/static/js/neural-bg.js"></script>
-        <script src="/static/js/apps-live.js"></script>
+        <script src="/static/js/apps.js"></script>
     </body>
 </html>
 
-{{ define "apps-rows" }}
+{{ define "apps-groups" }}
 {{ range . }}
-<tr>
-    <td>
-        <span class="ns">{{ .Namespace }}</span>
-        <span class="name">{{ .Name }}</span>
-    </td>
-    <td class="replicas">{{ .Ready }}/{{ .Desired }}</td>
-    <td>
-        {{ if eq .Desired 0 }}<span class="state state-off">arrêté</span>
-        {{ else if eq .Ready .Desired }}<span class="state state-ok">ok</span>
-        {{ else }}<span class="state state-warn">en attente</span>{{ end }}
-    </td>
-</tr>
-{{ else }}
-<tr><td colspan="3">&gt; aucun deployment trouvé_</td></tr>
+<section class="ns-group" data-ns="{{ .Namespace }}" data-system="{{ .System }}">
+    <button type="button" class="ns-toggle" aria-expanded="true">
+        <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 L15 12 L9 18"></path></svg>
+        <span class="ns-name">{{ .Namespace }}</span>
+        {{ if .System }}<span class="ns-tag">système</span>{{ end }}
+        <span class="ns-issues"></span>
+        <span class="ns-count"></span>
+    </button>
+    <div class="ns-apps">
+        {{ range .Apps }}
+        <div class="app-row" data-name="{{ .Name }}" data-state="{{ .State }}">
+            <span class="app-name">{{ .Name }}</span>
+            <span class="pods" role="img" aria-label="{{ .PodsLabel }}">
+                {{ range .Pods }}<span class="pod pod-{{ .Kind }}"><span class="tip">{{ .Name }} · <span class="tip-{{ .Kind }}">{{ .Status }}</span></span></span>{{ else }}<span class="no-pods">—</span>{{ end }}
+            </span>
+            <span class="state state-{{ .State }}">{{ .StateLabel }}</span>
+        </div>
+        {{ end }}
+    </div>
+</section>
 {{ end }}
 {{ end }}
