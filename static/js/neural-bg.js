@@ -4,8 +4,24 @@
     const ctx = canvas.getContext("2d");
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    let w = 0, h = 0, raf = 0;
+    let w = 0, h = 0, raf = 0, last = 0;
     let layers = [], edges = [], nodes = [], signals = [];
+    let vignette = null;
+
+    // Halo des signaux dessiné une seule fois par couleur : shadowBlur à chaque frame coûte trop cher.
+    const GLOW_SPRITE = 96, GLOW_SQUARE = 12, GLOW_SCALE = GLOW_SPRITE / GLOW_SQUARE;
+    const glows = {};
+    for (const color of ["255,94,196", "0,255,170"]) {
+        const sprite = document.createElement("canvas");
+        sprite.width = sprite.height = GLOW_SPRITE;
+        const g = sprite.getContext("2d");
+        g.shadowBlur = 20;
+        g.shadowColor = "rgba(" + color + ",0.9)";
+        g.fillStyle = "rgba(" + color + ",0.95)";
+        const offset = (GLOW_SPRITE - GLOW_SQUARE) / 2;
+        g.fillRect(offset, offset, GLOW_SQUARE, GLOW_SQUARE);
+        glows[color] = sprite;
+    }
 
     function build() {
         const perLayer = [9, 14, 18, 14, 9];
@@ -34,12 +50,16 @@
     }
 
     function resize() {
-        const ratio = window.devicePixelRatio || 1;
+        // Au-delà de 1,5 la différence ne se voit pas sur un fond, mais le nombre de pixels à dessiner explose.
+        const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
         w = canvas.clientWidth;
         h = canvas.clientHeight;
-        canvas.width = Math.max(1, w * ratio);
-        canvas.height = Math.max(1, h * ratio);
+        canvas.width = Math.max(1, Math.round(w * ratio));
+        canvas.height = Math.max(1, Math.round(h * ratio));
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        vignette = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
+        vignette.addColorStop(0, "rgba(0,0,0,0)");
+        vignette.addColorStop(1, "rgba(0,0,0,0.55)");
         if (reduceMotion.matches) frame(0, true);
     }
 
@@ -58,8 +78,9 @@
         };
     }
 
-    function spawnAndMoveSignals() {
-        if (signals.length < 34 && Math.random() < 0.18) {
+    // dt : temps écoulé en "frames à 60 fps" (1 = 16,7 ms), pour garder la même vitesse quel que soit l'écran.
+    function spawnAndMoveSignals(dt) {
+        if (signals.length < 34 && Math.random() < 1 - Math.pow(1 - 0.18, dt)) {
             const a = layers[0][Math.floor(Math.random() * layers[0].length)];
             if (a.out.length) {
                 signals.push({
@@ -72,7 +93,7 @@
         }
         const keep = [];
         for (const s of signals) {
-            s.u += s.speed;
+            s.u += s.speed * dt;
             if (s.u < 1) {
                 keep.push(s);
                 continue;
@@ -80,14 +101,14 @@
             const out = s.e.b.out;
             if (out.length && Math.random() < 0.85) {
                 s.e = out[Math.floor(Math.random() * out.length)];
-                s.u = 0;
+                s.u -= 1;
                 keep.push(s);
             }
         }
         signals = keep;
     }
 
-    function frame(t, still) {
+    function frame(t, still, dt) {
         if (!w) return;
         ctx.clearRect(0, 0, w, h);
         const pos = new Map();
@@ -111,34 +132,34 @@
             ctx.fillRect(Math.round(p.x - size / 2), Math.round(p.y - size / 2), size, size);
         }
 
-        if (!still) spawnAndMoveSignals();
+        if (!still) spawnAndMoveSignals(dt);
 
-        ctx.shadowBlur = 10;
         for (const s of signals) {
             const p = pos.get(s.e.a), q = pos.get(s.e.b);
             const x = p.x + (q.x - p.x) * s.u;
             const y = p.y + (q.y - p.y) * s.u;
             const size = Math.max(3, Math.round(5 * (p.k + q.k) / 2));
-            ctx.shadowColor = "rgba(" + s.color + ",0.9)";
+            const glow = size * GLOW_SCALE;
+            ctx.drawImage(glows[s.color], x - glow / 2, y - glow / 2, glow, glow);
             ctx.fillStyle = "rgba(" + s.color + ",0.95)";
             ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2), size, size);
         }
-        ctx.shadowBlur = 0;
 
-        const vignette = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
-        vignette.addColorStop(0, "rgba(0,0,0,0)");
-        vignette.addColorStop(1, "rgba(0,0,0,0.55)");
         ctx.fillStyle = vignette;
         ctx.fillRect(0, 0, w, h);
     }
 
     function loop(t) {
-        frame(t, false);
+        // On plafonne dt pour éviter un bond quand l'onglet revient au premier plan.
+        const dt = last ? Math.min((t - last) / 16.67, 3) : 1;
+        last = t;
+        frame(t, false, dt);
         raf = requestAnimationFrame(loop);
     }
 
     function start() {
         cancelAnimationFrame(raf);
+        last = 0;
         if (reduceMotion.matches) {
             frame(0, true);
         } else {
