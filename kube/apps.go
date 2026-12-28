@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -84,23 +83,29 @@ func (a App) PodsLabel() string {
 }
 
 type AppsWatcher struct {
-	deployments appslisters.DeploymentLister
-	pods        corelisters.PodLister
-	system      map[string]bool
-	mu          sync.Mutex
-	subscribers map[chan struct{}]struct{}
+	deployments  appslisters.DeploymentLister
+	statefulSets appslisters.StatefulSetLister
+	daemonSets   appslisters.DaemonSetLister
+	pods         corelisters.PodLister
+	system       map[string]bool
+	mu           sync.Mutex
+	subscribers  map[chan struct{}]struct{}
 }
 
 func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespaces []string) (*AppsWatcher, error) {
 	factory := informers.NewSharedInformerFactory(client, 0)
 	deployments := factory.Apps().V1().Deployments()
+	statefulSets := factory.Apps().V1().StatefulSets()
+	daemonSets := factory.Apps().V1().DaemonSets()
 	pods := factory.Core().V1().Pods()
 
 	watcher := &AppsWatcher{
-		deployments: deployments.Lister(),
-		pods:        pods.Lister(),
-		system:      make(map[string]bool),
-		subscribers: make(map[chan struct{}]struct{}),
+		deployments:  deployments.Lister(),
+		statefulSets: statefulSets.Lister(),
+		daemonSets:   daemonSets.Lister(),
+		pods:         pods.Lister(),
+		system:       make(map[string]bool),
+		subscribers:  make(map[chan struct{}]struct{}),
 	}
 	for _, ns := range systemNamespaces {
 		watcher.system[ns] = true
@@ -111,7 +116,9 @@ func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespac
 		UpdateFunc: func(oldObj, newObj any) { watcher.notify() },
 		DeleteFunc: func(obj any) { watcher.notify() },
 	}
-	for _, informer := range []cache.SharedIndexInformer{deployments.Informer(), pods.Informer()} {
+	for _, informer := range []cache.SharedIndexInformer{
+		deployments.Informer(), statefulSets.Informer(), daemonSets.Informer(), pods.Informer(),
+	} {
 		_, err := informer.AddEventHandler(handler)
 		if err != nil {
 			return nil, fmt.Errorf("abonnement aux changements : %w", err)
@@ -131,18 +138,18 @@ func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespac
 }
 
 func (w *AppsWatcher) Groups() ([]Group, error) {
-	deployments, err := w.deployments.List(labels.Everything())
+	workloads, err := w.workloads()
 	if err != nil {
-		return nil, fmt.Errorf("lecture du cache des deployments : %w", err)
+		return nil, err
 	}
 
 	byNamespace := make(map[string][]App)
-	for _, d := range deployments {
-		app, err := w.toApp(d)
+	for _, wl := range workloads {
+		app, err := w.toApp(wl)
 		if err != nil {
 			return nil, err
 		}
-		byNamespace[d.Namespace] = append(byNamespace[d.Namespace], app)
+		byNamespace[app.Namespace] = append(byNamespace[app.Namespace], app)
 	}
 
 	groups := make([]Group, 0, len(byNamespace))
@@ -185,17 +192,74 @@ func (w *AppsWatcher) notify() {
 	}
 }
 
-func (w *AppsWatcher) toApp(d *appsv1.Deployment) (App, error) {
-	desired := int32(1)
-	if d.Spec.Replicas != nil {
-		desired = *d.Spec.Replicas
+// workload rassemble ce qui est commun aux Deployments, StatefulSets et DaemonSets,
+// pour que toApp n'ait pas à connaître chaque type.
+type workload struct {
+	kind       string
+	namespace  string
+	name       string
+	selector   *metav1.LabelSelector
+	desired    int32
+	ready      int32
+	rolling    bool   // rollout en cours, d'après le status du contrôleur
+	versionKey string // sinon, label des pods qui change à chaque version (Deployment)
+	canRestart bool
+	canScale   bool
+}
+
+func (w *AppsWatcher) workloads() ([]workload, error) {
+	deployments, err := w.deployments.List(labels.Everything())
+	if err != nil {
+		return nil, fmt.Errorf("lecture du cache des deployments : %w", err)
+	}
+	statefulSets, err := w.statefulSets.List(labels.Everything())
+	if err != nil {
+		return nil, fmt.Errorf("lecture du cache des statefulsets : %w", err)
+	}
+	daemonSets, err := w.daemonSets.List(labels.Everything())
+	if err != nil {
+		return nil, fmt.Errorf("lecture du cache des daemonsets : %w", err)
 	}
 
-	selector, err := metav1.LabelSelectorAsSelector(d.Spec.Selector)
-	if err != nil {
-		return App{}, fmt.Errorf("sélecteur du deployment %s/%s : %w", d.Namespace, d.Name, err)
+	result := make([]workload, 0, len(deployments)+len(statefulSets)+len(daemonSets))
+	for _, d := range deployments {
+		result = append(result, workload{
+			kind: "Deployment", namespace: d.Namespace, name: d.Name, selector: d.Spec.Selector,
+			desired: replicasOrOne(d.Spec.Replicas), ready: d.Status.ReadyReplicas,
+			versionKey: "pod-template-hash", canRestart: true, canScale: true,
+		})
 	}
-	pods, err := w.pods.Pods(d.Namespace).List(selector)
+	for _, s := range statefulSets {
+		result = append(result, workload{
+			kind: "StatefulSet", namespace: s.Namespace, name: s.Name, selector: s.Spec.Selector,
+			desired: replicasOrOne(s.Spec.Replicas), ready: s.Status.ReadyReplicas,
+			rolling: s.Status.UpdateRevision != "" && s.Status.CurrentRevision != s.Status.UpdateRevision,
+		})
+	}
+	for _, d := range daemonSets {
+		// Un DaemonSet place un pod par nœud éligible : le nombre voulu vient du status, pas du spec.
+		result = append(result, workload{
+			kind: "DaemonSet", namespace: d.Namespace, name: d.Name, selector: d.Spec.Selector,
+			desired: d.Status.DesiredNumberScheduled, ready: d.Status.NumberReady,
+			rolling: d.Status.UpdatedNumberScheduled < d.Status.DesiredNumberScheduled,
+		})
+	}
+	return result, nil
+}
+
+func replicasOrOne(replicas *int32) int32 {
+	if replicas == nil {
+		return 1
+	}
+	return *replicas
+}
+
+func (w *AppsWatcher) toApp(wl workload) (App, error) {
+	selector, err := metav1.LabelSelectorAsSelector(wl.selector)
+	if err != nil {
+		return App{}, fmt.Errorf("sélecteur du %s %s/%s : %w", wl.kind, wl.namespace, wl.name, err)
+	}
+	pods, err := w.pods.Pods(wl.namespace).List(selector)
 	if err != nil {
 		return App{}, fmt.Errorf("lecture du cache des pods : %w", err)
 	}
@@ -204,32 +268,37 @@ func (w *AppsWatcher) toApp(d *appsv1.Deployment) (App, error) {
 	})
 
 	app := App{
-		Kind:       "Deployment",
-		Namespace:  d.Namespace,
-		Name:       d.Name,
-		Ready:      d.Status.ReadyReplicas,
-		Desired:    desired,
+		Kind:       wl.kind,
+		Namespace:  wl.namespace,
+		Name:       wl.name,
+		Ready:      wl.ready,
+		Desired:    wl.desired,
 		Pods:       make([]Pod, 0, len(pods)),
-		CanRestart: true,
-		CanScale:   true,
+		CanRestart: wl.canRestart,
+		CanScale:   wl.canScale,
 	}
 	versions := make(map[string]bool)
 	for _, p := range pods {
 		app.Pods = append(app.Pods, toPod(p))
-		versions[p.Labels["pod-template-hash"]] = true
+		if wl.versionKey != "" {
+			versions[p.Labels[wl.versionKey]] = true
+		}
 	}
+	app.State = appState(app.Desired, app.Ready, wl.rolling || len(versions) > 1)
+	return app, nil
+}
 
+func appState(desired, ready int32, rolling bool) string {
 	switch {
 	case desired == 0:
-		app.State = "off"
-	case len(versions) > 1:
-		app.State = "rollout"
-	case app.Ready >= desired:
-		app.State = "ok"
+		return "off"
+	case rolling:
+		return "rollout"
+	case ready >= desired:
+		return "ok"
 	default:
-		app.State = "warn"
+		return "warn"
 	}
-	return app, nil
 }
 
 func toPod(p *corev1.Pod) Pod {
