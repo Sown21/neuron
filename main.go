@@ -35,8 +35,9 @@ type IndexData struct {
 }
 
 type AppsData struct {
-	Title  string
-	Groups []kube.Group
+	Title    string
+	Groups   []kube.Group
+	Warnings []kube.Warning
 }
 
 type SealData struct {
@@ -114,7 +115,12 @@ func getApps(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "liste des apps", err)
 		return
 	}
-	render(w, http.StatusOK, "apps.html", AppsData{Title: "Apps", Groups: groups})
+	warnings, err := appsWatcher.Warnings(time.Now())
+	if err != nil {
+		internalError(w, "liste des avertissements", err)
+		return
+	}
+	render(w, http.StatusOK, "apps.html", AppsData{Title: "Apps", Groups: groups, Warnings: warnings})
 }
 
 func sealSecret(w http.ResponseWriter, r *http.Request) {
@@ -246,7 +252,12 @@ func appsEvents(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-heartbeat.C:
-			fmt.Fprint(w, ": ping\n\n")
+			// Renvoyer les avertissements sert de ping et rafraîchit leur âge affiché.
+			err := sendWarnings(w)
+			if err != nil {
+				log.Printf("rendu des avertissements en direct : %v", err)
+				return
+			}
 		case <-changes:
 			rows, err := renderAppRows()
 			if err != nil {
@@ -254,12 +265,33 @@ func appsEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			fmt.Fprintf(w, "data: %s\n\n", rows)
+			err = sendWarnings(w)
+			if err != nil {
+				log.Printf("rendu des avertissements en direct : %v", err)
+				return
+			}
 		}
 		err := stream.Flush()
 		if err != nil {
 			return
 		}
 	}
+}
+
+// sendWarnings envoie la carte des avertissements comme événement SSE nommé « warnings »,
+// à côté du flux par défaut qui transporte la liste des apps.
+func sendWarnings(w http.ResponseWriter) error {
+	warnings, err := appsWatcher.Warnings(time.Now())
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	err = templates.ExecuteTemplate(&buf, "apps-warnings", warnings)
+	if err != nil {
+		return fmt.Errorf("rendu du template apps-warnings : %w", err)
+	}
+	fmt.Fprintf(w, "event: warnings\ndata: %s\n\n", strings.ReplaceAll(buf.String(), "\n", ""))
+	return nil
 }
 
 func renderAppRows() (string, error) {

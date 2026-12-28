@@ -312,6 +312,53 @@ button.system-alert {
 .apps-list {
     padding: 0;
 }
+
+/* Avertissements récents du cluster */
+details.warn-feed {
+    padding: 0;
+    border-color: rgba(255, 94, 196, 0.5);
+}
+details.warn-feed summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    color: var(--neon-accent);
+    font-weight: 600;
+}
+details.warn-feed summary small {
+    margin-left: auto;
+    font-weight: 400;
+    color: #8f7bb0;
+}
+.warn-list {
+    margin: 0;
+    padding: 0 16px 12px;
+    list-style: none;
+}
+.warn-item {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-areas:
+        "age where"
+        "age reason"
+        "age msg";
+    column-gap: 12px;
+    padding: 8px 0;
+    font-size: 13px;
+    border-top: 1px solid rgba(176, 75, 255, 0.2);
+    list-style: none;
+}
+.warn-age { grid-area: age; color: #8f7bb0; }
+.warn-where { grid-area: where; color: #ffffff; overflow-wrap: anywhere; }
+.warn-reason { grid-area: reason; color: var(--neon-accent); font-weight: 600; }
+.warn-msg {
+    grid-area: msg;
+    overflow: hidden;
+    color: #b9a3d9;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
 .ns-head {
     display: flex;
     align-items: stretch;
