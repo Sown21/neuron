@@ -13,7 +13,7 @@ Interface web de mon homelab k3s, dans un style rétro néon.
 ## Sécurité
 
 - Neuron n'utilise que le **certificat public** de Sealed Secrets : il ne peut déchiffrer aucun secret.
-- Côté API Kubernetes, son ServiceAccount n'a que `list` et `watch` sur les `deployments`, `statefulsets`, `daemonsets` et `pods`, plus `patch` sur les `deployments`, `statefulsets` et `daemonsets` (restart) et sur `deployments/scale` et `statefulsets/scale` (scale). Il ne lit pas les secrets et ne peut rien créer ni supprimer. Une `ValidatingAdmissionPolicy` limite en plus son `patch` sur ces trois types à la seule annotation de redémarrage : il ne peut changer ni l'image, ni les conteneurs, ni les labels.
+- Côté API Kubernetes, son ServiceAccount n'a que `list` et `watch` sur les `deployments`, `statefulsets`, `daemonsets` et `pods`, plus `patch` sur les `deployments`, `statefulsets` et `daemonsets` (restart) et sur `deployments/scale` et `statefulsets/scale` (scale). Il ne lit pas les secrets et ne peut rien créer ni supprimer. Une `ValidatingAdmissionPolicy` limite en plus son `patch` sur ces trois types à la seule annotation de redémarrage : il ne peut changer ni l'image, ni les conteneurs, ni les labels, ni les propriétaires ou finalizers. Une seconde policy limite le scale entre 0 et 20 pods, comme l'interface.
 - Les actions (`POST`) sont protégées contre les requêtes venant d'un autre site (`http.CrossOriginProtection`).
 - L'interface est protégée par une authentification en amont (forwardAuth Authelia sur la route Traefik). Seuls les fichiers `/static/` sont publics.
 - Les valeurs saisies ne sont ni stockées ni écrites dans les logs.
@@ -62,6 +62,7 @@ Les manifests vivent dans le dépôt GitOps du cluster (`services/neuron/`), dé
 
 - **Deployment** : image `ghcr.io/sown21/neuron:<version>`, `CERT_URL` en variable d'environnement, ServiceAccount `neuron`, `runAsNonRoot`, `readOnlyRootFilesystem`, `capabilities: drop: [ALL]`.
 - **ValidatingAdmissionPolicy** `neuron-restart-only` : refuse toute modification d'un Deployment, StatefulSet ou DaemonSet par le ServiceAccount `neuron` autre que l'annotation `kubectl.kubernetes.io/restartedAt`.
+- **ValidatingAdmissionPolicy** `neuron-scale-limit` : refuse un scale par le ServiceAccount `neuron` en dehors de 0 à 20 pods (sous-ressources `deployments/scale` et `statefulsets/scale`).
 - **RBAC** : un ClusterRole limité à `list` et `watch` sur `apps/deployments`, `apps/statefulsets`, `apps/daemonsets` et `pods`, et `patch` sur ces trois types et sur `deployments/scale` et `statefulsets/scale`, lié au ServiceAccount `neuron`. Il doit être déployé avant la version de neuron qui l'utilise, sinon le cache ne se synchronise pas et neuron refuse de démarrer.
 - **Service** : port 80 vers le port 8080 du pod.
 - **HTTPRoute** : exposition sur le LAN via le gateway Traefik, avec le Middleware forwardAuth d'Authelia.
