@@ -37,7 +37,9 @@ func (w *AppsWatcher) Warnings(now time.Time) ([]Warning, error) {
 		return nil, fmt.Errorf("lecture du cache des événements : %w", err)
 	}
 
-	warnings := make([]Warning, 0)
+	// Les problèmes en cours des outils (Argo CD, CNPG, cert-manager, Longhorn) passent en premier.
+	tool := w.toolWarnings(now)
+	warnings := tool
 	for _, e := range events {
 		if e.Type != corev1.EventTypeWarning {
 			continue
@@ -64,7 +66,7 @@ func (w *AppsWatcher) Warnings(now time.Time) ([]Warning, error) {
 			lastSeen:  seen,
 		})
 	}
-	slices.SortFunc(warnings, func(a, b Warning) int {
+	slices.SortFunc(warnings[len(tool):], func(a, b Warning) int {
 		return cmp.Or(b.lastSeen.Compare(a.lastSeen), cmp.Compare(a.Object, b.Object))
 	})
 	if len(warnings) > maxWarnings {

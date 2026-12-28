@@ -131,6 +131,18 @@
     {{ with .Usage }}<p class="drawer-usage">{{ . }}{{ if $.HasMemLimit }} · pod le plus chargé à {{ $.MemPercent }} % de sa limite mémoire{{ end }}</p>{{ end }}
 </header>
 
+{{ with .Database }}
+<section class="drawer-section">
+    <h3>base de données · cloudnative-pg</h3>
+    <dl class="drawer-props">
+        <dt>primaire</dt><dd>{{ .Primary }}</dd>
+        <dt>instances</dt><dd>{{ .Instances }} prêtes</dd>
+        <dt>état</dt><dd>{{ .Phase }}</dd>
+        <dt>backup</dt><dd{{ if .BackupOld }} class="warn-reason"{{ end }}>dernier réussi {{ .LastBackup }}</dd>
+    </dl>
+</section>
+{{ end }}
+
 <section class="drawer-section">
     <h3>conteneurs</h3>
     {{ range .Containers }}
@@ -166,6 +178,16 @@
     <p class="drawer-empty">&gt; aucun pod_</p>
     {{ end }}
 </section>
+
+{{ if or .ArgoApps .Volumes }}
+<section class="drawer-section">
+    <h3>déploiement et stockage</h3>
+    <dl class="drawer-props">
+        {{ range .ArgoApps }}<dt>argo cd</dt><dd><span class="{{ if .OK }}state-ok{{ else }}warn-reason{{ end }}">{{ .Sync }} · {{ .Health }}</span> · {{ .Name }}</dd>{{ end }}
+        {{ range .Volumes }}<dt>volume</dt><dd><span class="{{ if .OK }}state-ok{{ else }}warn-reason{{ end }}">{{ .Robustness }}</span> · {{ .PVC }} ({{ .State }})</dd>{{ end }}
+    </dl>
+</section>
+{{ end }}
 
 <section class="drawer-section">
     <h3>avertissements · dernière heure</h3>

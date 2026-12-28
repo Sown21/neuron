@@ -34,6 +34,9 @@ type AppDetail struct {
 	Containers []Container
 	PodDetails []PodDetail
 	Warnings   []Warning
+	Database   *Database // base CloudNativePG, si l'app en est une
+	ArgoApps   []ArgoApp // applications Argo CD qui déploient dans ce namespace
+	Volumes    []Volume  // volumes Longhorn des pods de l'app
 }
 
 // Detail construit la fiche d'une app à partir des caches, sans appel à l'API.
@@ -76,6 +79,7 @@ func (w *AppsWatcher) Detail(kind, namespace, name string, now time.Time) (AppDe
 	if err == nil {
 		detail.Warnings = appWarnings(app, warnings)
 	}
+	w.addToolDetails(&detail, now)
 	return detail, true
 }
 
