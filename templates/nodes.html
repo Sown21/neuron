@@ -66,7 +66,7 @@
         </div>
     </div>
     {{ if or .OverReserved .UnderReserved }}
-    <details class="node-review">
+    <details class="node-review" data-node="{{ .Name }}">
         <summary>réservations mémoire à revoir{{ with .Reclaimable }} · {{ . }} récupérables{{ end }}</summary>
         {{ with .OverReserved }}
         <p class="node-review-title">réservent trop : baisser leur request libère de la place pour d'autres pods</p>
