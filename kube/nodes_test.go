@@ -135,3 +135,49 @@ func TestNodeNotReadyCordonedAndPressure(t *testing.T) {
 		t.Errorf("pressions = %v, attendu disque", n.Pressures)
 	}
 }
+
+func TestNodeReservationReview(t *testing.T) {
+	w := newTestWatcher(t,
+		testNode("mini02"),
+		podOnNode("paperless", "paperless-a", "mini02", "100m", "1Gi", corev1.PodRunning), // réserve 1Gi, utilise 200Mi
+		podOnNode("web", "front-a", "mini02", "10m", "256Mi", corev1.PodRunning),          // réserve 256Mi, utilise 230Mi : correct
+		podOnNode("monitoring", "grafana-a", "mini02", "10m", "128Mi", corev1.PodRunning), // réserve 128Mi, utilise 437Mi
+		podOnNode("web", "small-a", "mini02", "10m", "64Mi", corev1.PodRunning),           // réserve 64Mi, utilise 20Mi : écart trop petit
+		podOnNode("web", "nometrics-a", "mini02", "10m", "2Gi", corev1.PodRunning),        // pas de métriques : ignoré
+	)
+	w.SetPodMetrics([]metricsv1beta1.PodMetrics{
+		podMetrics("paperless", "paperless-a", "5m", "200Mi"),
+		podMetrics("web", "front-a", "5m", "230Mi"),
+		podMetrics("monitoring", "grafana-a", "5m", "437Mi"),
+		podMetrics("web", "small-a", "5m", "20Mi"),
+	})
+
+	nodes, _ := w.Nodes(now)
+	n := nodes[0]
+
+	if len(n.OverReserved) != 1 || n.OverReserved[0].Pod != "paperless-a" || n.OverReserved[0].Gap != "824Mi de trop" {
+		t.Errorf("surréservation = %+v, attendu paperless-a seul", n.OverReserved)
+	}
+	if n.Reclaimable != "824Mi" {
+		t.Errorf("mémoire récupérable = %q", n.Reclaimable)
+	}
+	if len(n.UnderReserved) != 1 || n.UnderReserved[0].Pod != "grafana-a" || n.UnderReserved[0].Gap != "309Mi au-delà" {
+		t.Errorf("sous-réservation = %+v, attendu grafana-a seul", n.UnderReserved)
+	}
+	if n.OverReserved[0].Detail != "réservé 1Gi · utilisé 200Mi" {
+		t.Errorf("détail = %q", n.OverReserved[0].Detail)
+	}
+}
+
+func TestNodeReservationWithoutRequest(t *testing.T) {
+	p := podOnNode("longhorn-system", "instance-manager-a", "mini02", "0", "0", corev1.PodRunning)
+	p.Spec.Containers[0].Resources = corev1.ResourceRequirements{}
+	w := newTestWatcher(t, testNode("mini02"), p)
+	w.SetPodMetrics([]metricsv1beta1.PodMetrics{podMetrics("longhorn-system", "instance-manager-a", "5m", "903Mi")})
+
+	nodes, _ := w.Nodes(now)
+
+	if len(nodes[0].UnderReserved) != 1 || nodes[0].UnderReserved[0].Detail != "aucune réservation · utilisé 903Mi" {
+		t.Errorf("un pod sans request doit être signalé clairement : %+v", nodes[0].UnderReserved)
+	}
+}
