@@ -204,7 +204,119 @@ document.getElementById("drawer-close").addEventListener("click", () => drawer.c
 drawer.addEventListener("click", (event) => {
     if (event.target === drawer) drawer.close();
 });
-drawer.addEventListener("close", () => { drawerKey = null; });
+drawer.addEventListener("close", () => {
+    drawerKey = null;
+    stopLogs();
+    logs.panel.hidden = true;
+});
+
+// Logs d'un pod : flux SSE dédié, coupé dès qu'on ferme la zone ou le panneau.
+// Les lignes sont ajoutées comme texte brut (jamais comme HTML) et bornées à MAX_LOG_LINES.
+const MAX_LOG_LINES = 1000;
+const logs = {
+    panel: document.getElementById("logs"),
+    title: document.getElementById("logs-title"),
+    container: document.getElementById("logs-container"),
+    previous: document.getElementById("logs-previous"),
+    previousLabel: document.getElementById("logs-previous-label"),
+    pause: document.getElementById("logs-pause"),
+    output: document.getElementById("logs-output"),
+    status: document.getElementById("logs-status"),
+    pod: null,
+    source: null,
+    paused: false,
+    pending: [],
+};
+
+function stopLogs() {
+    if (logs.source) logs.source.close();
+    logs.source = null;
+}
+
+function appendLogLines(lines) {
+    if (logs.paused) {
+        logs.pending.push(...lines);
+        logs.pending.splice(0, Math.max(0, logs.pending.length - MAX_LOG_LINES));
+        logs.status.textContent = "en pause : " + logs.pending.length + " lignes en attente";
+        return;
+    }
+    const output = logs.output;
+    const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 24;
+    const current = output.textContent ? output.textContent.split("\n") : [];
+    const all = current.concat(lines);
+    output.textContent = all.slice(-MAX_LOG_LINES).join("\n");
+    if (atBottom) output.scrollTop = output.scrollHeight;
+}
+
+function startLogs() {
+    stopLogs();
+    logs.output.textContent = "";
+    logs.pending = [];
+    logs.status.textContent = "connexion…";
+    const params = new URLSearchParams({ pod: logs.pod, container: logs.container.value });
+    if (logs.previous.checked) params.set("previous", "1");
+    const source = new EventSource("/apps/logs?" + params);
+    logs.source = source;
+    source.addEventListener("open", () => {
+        if (logs.source === source) logs.status.textContent = logs.previous.checked ? "logs de l'instance précédente" : "en direct";
+    });
+    source.addEventListener("logs", (event) => {
+        if (logs.source === source) appendLogLines(JSON.parse(event.data));
+    });
+    source.addEventListener("end", (event) => {
+        if (logs.source !== source) return;
+        stopLogs();
+        logs.status.textContent = "> " + event.data + "_";
+    });
+    source.addEventListener("error", () => {
+        if (logs.source !== source) return;
+        stopLogs();
+        logs.status.textContent = "> flux interrompu : rouvre les logs pour reprendre_";
+    });
+}
+
+function openLogs(button) {
+    logs.pod = button.dataset.pod;
+    logs.title.textContent = "logs · " + logs.pod.split("/")[1];
+    logs.container.replaceChildren();
+    for (const name of button.dataset.containers.split(",").filter(Boolean)) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        logs.container.append(option);
+    }
+    logs.container.hidden = logs.container.options.length < 2;
+    logs.previous.checked = false;
+    logs.previousLabel.hidden = Number(button.dataset.restarts) === 0;
+    setPaused(false);
+    logs.panel.hidden = false;
+    startLogs();
+    logs.panel.scrollIntoView({ block: "nearest" });
+}
+
+function setPaused(paused) {
+    logs.paused = paused;
+    logs.pause.setAttribute("aria-pressed", String(paused));
+    logs.pause.textContent = paused ? "reprendre" : "pause";
+    if (!paused && logs.pending.length) {
+        const lines = logs.pending;
+        logs.pending = [];
+        appendLogLines(lines);
+        if (logs.source) logs.status.textContent = "en direct";
+    }
+}
+
+drawerBody.addEventListener("click", (event) => {
+    const button = event.target.closest(".drawer-logs-btn");
+    if (button) openLogs(button);
+});
+logs.container.addEventListener("change", startLogs);
+logs.previous.addEventListener("change", startLogs);
+logs.pause.addEventListener("click", () => setPaused(!logs.paused));
+document.getElementById("logs-close").addEventListener("click", () => {
+    stopLogs();
+    logs.panel.hidden = true;
+});
 
 const events = new EventSource("/apps/events");
 events.onopen = () => live.classList.add("on");

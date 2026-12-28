@@ -70,6 +70,17 @@
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg>
                     </button>
                     <div id="drawer-body" aria-live="polite"></div>
+                    <section class="drawer-section logs" id="logs" hidden aria-labelledby="logs-title">
+                        <div class="logs-head">
+                            <h3 id="logs-title">logs</h3>
+                            <select id="logs-container" aria-label="Conteneur"></select>
+                            <label class="logs-option" id="logs-previous-label"><input type="checkbox" id="logs-previous"> avant le dernier redémarrage</label>
+                            <button type="button" class="logs-btn" id="logs-pause" aria-pressed="false">pause</button>
+                            <button type="button" class="logs-btn" id="logs-close" aria-label="Fermer les logs">fermer</button>
+                        </div>
+                        <pre class="logs-output" id="logs-output" tabindex="0" aria-label="Logs du conteneur"></pre>
+                        <p class="logs-status" id="logs-status" aria-live="polite"></p>
+                    </section>
                 </div>
             </dialog>
 
@@ -143,12 +154,13 @@
     {{ range .PodDetails }}
     <div class="drawer-item drawer-pod">
         <span class="pod pod-{{ .Kind }}{{ if .Restarts }} pod-restarted{{ end }}" aria-hidden="true"></span>
-        <div>
+        <div class="drawer-pod-main">
             <p class="drawer-item-title">{{ .Name }}</p>
             <p class="drawer-meta"><span class="tip-{{ .Kind }}">{{ .Status }}</span> · {{ .Age }}{{ with .Node }} · {{ . }}{{ end }}{{ with .IP }} · {{ . }}{{ end }}</p>
             {{ with .Usage }}<p class="drawer-meta">{{ . }}</p>{{ end }}
             {{ with .Detail }}<p class="drawer-meta tip-restarts">{{ . }}</p>{{ end }}
         </div>
+        <button type="button" class="drawer-logs-btn" data-pod="{{ .Namespace }}/{{ .Name }}" data-containers="{{ .Containers }}" data-restarts="{{ .Restarts }}" aria-controls="logs">logs</button>
     </div>
     {{ else }}
     <p class="drawer-empty">&gt; aucun pod_</p>
