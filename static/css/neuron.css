@@ -609,6 +609,48 @@ button.app-open:hover {
 .gauge-swatch.gauge-reserved {
     background: var(--neon);
 }
+details.node-review {
+    margin: 16px 0 0;
+    padding: 0;
+    border-top: 1px solid rgba(176, 75, 255, 0.2);
+}
+details.node-review summary {
+    padding: 10px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffb347;
+}
+.node-review-title {
+    margin: 10px 0 4px;
+    font-size: 12px;
+    color: #8f7bb0;
+}
+details.node-review ul {
+    margin: 0;
+    padding: 0;
+}
+details.node-review li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    padding: 4px 0;
+    font-size: 13px;
+    list-style: none;
+}
+.node-review-pod {
+    color: #ffffff;
+    overflow-wrap: anywhere;
+}
+.node-review-gap {
+    color: #ffb347;
+    font-weight: 600;
+}
+.node-review-under {
+    color: var(--neon-accent);
+}
+.node-review-detail {
+    color: #b9a3d9;
+}
 .nodes-legend {
     flex-direction: column;
     align-items: flex-start;

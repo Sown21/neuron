@@ -65,6 +65,19 @@
             </span>
         </div>
     </div>
+    {{ if or .OverReserved .UnderReserved }}
+    <details class="node-review">
+        <summary>réservations mémoire à revoir{{ with .Reclaimable }} · {{ . }} récupérables{{ end }}</summary>
+        {{ with .OverReserved }}
+        <p class="node-review-title">réservent trop : baisser leur request libère de la place pour d'autres pods</p>
+        <ul>{{ range . }}<li><span class="node-review-pod">{{ .Namespace }} · {{ .Pod }}</span> <span class="node-review-gap">{{ .Gap }}</span> <span class="node-review-detail">{{ .Detail }}</span></li>{{ end }}</ul>
+        {{ end }}
+        {{ with .UnderReserved }}
+        <p class="node-review-title">réservent trop peu : premiers expulsés si la mémoire du nœud vient à manquer</p>
+        <ul>{{ range . }}<li><span class="node-review-pod">{{ .Namespace }} · {{ .Pod }}</span> <span class="node-review-gap node-review-under">{{ .Gap }}</span> <span class="node-review-detail">{{ .Detail }}</span></li>{{ end }}</ul>
+        {{ end }}
+    </details>
+    {{ end }}
 </article>
 {{ else }}
 <p class="apps-empty">&gt; aucun nœud_</p>

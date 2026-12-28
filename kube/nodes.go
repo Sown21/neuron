@@ -46,9 +46,13 @@ type Node struct {
 	Age        string
 	CPU        Gauge
 	Memory     Gauge
-	Pods       string
-	PodsCount  int
-	PodsMax    int64
+	// Réservations mémoire à revoir (pods avec des métriques) : les plus gros écarts d'abord.
+	OverReserved  []Reservation // réservent bien plus qu'ils n'utilisent
+	UnderReserved []Reservation // utilisent plus qu'ils ne réservent
+	Reclaimable   string        // mémoire réservée en trop sur ce nœud, tous pods confondus
+	Pods          string
+	PodsCount     int
+	PodsMax       int64
 }
 
 func (n Node) PodsBar() int {
@@ -57,6 +61,21 @@ func (n Node) PodsBar() int {
 	}
 	return min(int(int64(n.PodsCount)*100/n.PodsMax), 100)
 }
+
+// Reservation est un pod dont la réservation mémoire s'écarte beaucoup de sa consommation.
+type Reservation struct {
+	Namespace string
+	Pod       string
+	Detail    string // « réservé 1Gi · utilisé 200Mi »
+	Gap       string // « 824Mi de trop » ou « 309Mi au-delà »
+	gap       int64
+}
+
+// Un écart sous ce seuil n'aide ni à libérer un nœud ni à éviter une expulsion : c'est du bruit.
+const reservationMinGap = 64 << 20
+
+// maxReservations limite chaque liste aux cas qui comptent le plus.
+const maxReservations = 5
 
 var pressureLabels = map[corev1.NodeConditionType]string{
 	corev1.NodeMemoryPressure: "mémoire",
@@ -90,6 +109,7 @@ func (w *AppsWatcher) Nodes(now time.Time) ([]Node, error) {
 	type load struct {
 		requests usage
 		pods     int
+		active   []*corev1.Pod
 	}
 	loads := make(map[string]load)
 	for _, p := range pods {
@@ -101,6 +121,7 @@ func (w *AppsWatcher) Nodes(now time.Time) ([]Node, error) {
 		l.requests.cpuMilli += r.cpuMilli
 		l.requests.memBytes += r.memBytes
 		l.pods++
+		l.active = append(l.active, p)
 		loads[p.Spec.NodeName] = l
 	}
 
@@ -150,12 +171,53 @@ func (w *AppsWatcher) Nodes(now time.Time) ([]Node, error) {
 			node.CPU.HasUsage, node.CPU.Used, node.CPU.UsedPercent = true, formatCPU(u.cpuMilli)+" / "+formatCPU(capacityCPU), percent(u.cpuMilli, capacityCPU)
 			node.Memory.HasUsage, node.Memory.Used, node.Memory.UsedPercent = true, formatMemory(u.memBytes)+" / "+formatMemory(capacityMem), percent(u.memBytes, capacityMem)
 		}
+		w.reviewReservations(&node, l.active)
 		node.PodsCount, node.PodsMax = l.pods, n.Status.Allocatable.Pods().Value()
 		node.Pods = fmt.Sprintf("%d / %d", node.PodsCount, node.PodsMax)
 		result = append(result, node)
 	}
 	slices.SortFunc(result, func(a, b Node) int { return cmp.Compare(a.Name, b.Name) })
 	return result, nil
+}
+
+// reviewReservations compare, pour chaque pod du nœud, sa mémoire réservée à sa consommation.
+// À appeler avec metricsMu déjà verrouillé en lecture.
+func (w *AppsWatcher) reviewReservations(node *Node, pods []*corev1.Pod) {
+	var reclaimable int64
+	for _, p := range pods {
+		used, ok := w.podUsage[p.Namespace+"/"+p.Name]
+		if !ok {
+			continue
+		}
+		reserved := podRequests(p).memBytes
+		r := Reservation{
+			Namespace: p.Namespace,
+			Pod:       p.Name,
+			Detail:    "réservé " + formatMemory(reserved) + " · utilisé " + formatMemory(used.memBytes),
+		}
+		if reserved == 0 {
+			r.Detail = "aucune réservation · utilisé " + formatMemory(used.memBytes)
+		}
+		switch {
+		case reserved >= 2*used.memBytes && reserved-used.memBytes >= reservationMinGap:
+			r.gap = reserved - used.memBytes
+			r.Gap = formatMemory(r.gap) + " de trop"
+			reclaimable += r.gap
+			node.OverReserved = append(node.OverReserved, r)
+		case used.memBytes-reserved >= reservationMinGap:
+			r.gap = used.memBytes - reserved
+			r.Gap = formatMemory(r.gap) + " au-delà"
+			node.UnderReserved = append(node.UnderReserved, r)
+		}
+	}
+	byGap := func(a, b Reservation) int { return cmp.Compare(b.gap, a.gap) }
+	slices.SortFunc(node.OverReserved, byGap)
+	slices.SortFunc(node.UnderReserved, byGap)
+	node.OverReserved = node.OverReserved[:min(len(node.OverReserved), maxReservations)]
+	node.UnderReserved = node.UnderReserved[:min(len(node.UnderReserved), maxReservations)]
+	if reclaimable > 0 {
+		node.Reclaimable = formatMemory(reclaimable)
+	}
 }
 
 func nodeState(n *corev1.Node) (string, string) {
