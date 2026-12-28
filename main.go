@@ -18,6 +18,7 @@ import (
 	"github.com/Sown21/neuron/seal"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 )
 
 var certURL string
@@ -59,7 +60,8 @@ func main() {
 	templates = template.Must(template.ParseFS(files, "templates/*.html"))
 
 	var err error
-	kubeClient, err = kube.NewClient()
+	var kubeConfig *rest.Config
+	kubeClient, kubeConfig, err = kube.NewClient()
 	if err != nil {
 		log.Fatalf("connexion à Kubernetes: %v", err)
 	}
@@ -68,6 +70,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("surveillance des apps : %v", err)
 	}
+
+	metricsClient, err := kube.NewMetricsClient(kubeConfig)
+	if err != nil {
+		log.Fatalf("client des métriques : %v", err)
+	}
+	// metrics-server calcule ses chiffres toutes les 15 s : inutile de l'interroger plus souvent.
+	go appsWatcher.WatchMetrics(context.Background(), metricsClient, 15*time.Second)
 
 	http.Handle("GET /static/", http.FileServerFS(files))
 	http.HandleFunc("GET /{$}", getIndex)

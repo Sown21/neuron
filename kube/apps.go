@@ -25,6 +25,7 @@ type Pod struct {
 	Status   string
 	Kind     string
 	Restarts int32  // redémarrages cumulés de tous les conteneurs
+	Usage    string // consommation actuelle, ex. « cpu 5m · mém. 40Mi » ; vide sans metrics-server
 	LastExit string // raison du dernier arrêt d'un conteneur, ex. « OOMKilled (code 137) »
 }
 
@@ -53,7 +54,12 @@ type App struct {
 	Pods       []Pod
 	CanRestart bool
 	CanScale   bool
-	label      string // libellé du type quand le Kind brut est peu parlant (ex. « postgres »)
+	// Consommation, si metrics-server répond : total des pods, et part de sa limite mémoire
+	// utilisée par le pod le plus chargé (seulement si ses conteneurs ont tous une limite).
+	Usage       string
+	HasMemLimit bool
+	MemPercent  int
+	label       string // libellé du type quand le Kind brut est peu parlant (ex. « postgres »)
 }
 
 // Key identifie une app de façon unique : deux types différents peuvent porter le même nom dans un namespace.
@@ -93,6 +99,11 @@ var ownerLabels = map[string]string{
 	"postgresql.cnpg.io": "postgres",
 }
 
+// MemBar est la largeur de la barre mémoire, bornée à 100 % même si le pod dépasse sa limite.
+func (a App) MemBar() int {
+	return min(a.MemPercent, 100)
+}
+
 func (a App) PodsLabel() string {
 	if len(a.Pods) == 0 {
 		return "aucun pod"
@@ -117,6 +128,8 @@ type AppsWatcher struct {
 	system       map[string]bool
 	mu           sync.Mutex
 	subscribers  map[chan struct{}]struct{}
+	metricsMu    sync.RWMutex
+	podUsage     map[string]usage
 }
 
 func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespaces []string) (*AppsWatcher, error) {
@@ -179,6 +192,7 @@ func (w *AppsWatcher) Groups() ([]Group, error) {
 		if err != nil {
 			return nil, err
 		}
+		w.addUsage(&app)
 		byNamespace[app.Namespace] = append(byNamespace[app.Namespace], app)
 		for _, p := range app.Pods {
 			claimed[app.Namespace+"/"+p.Name] = true
@@ -190,6 +204,7 @@ func (w *AppsWatcher) Groups() ([]Group, error) {
 		return nil, err
 	}
 	for _, app := range others {
+		w.addUsage(&app)
 		byNamespace[app.Namespace] = append(byNamespace[app.Namespace], app)
 	}
 
