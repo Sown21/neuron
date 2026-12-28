@@ -298,24 +298,35 @@ func systemNamespaces() []string {
 const maxReplicas = 20
 
 type target struct {
+	Kind      string
 	Namespace string
 	Name      string
 }
 
-func parseTargets(values []string) ([]target, error) {
+func (t target) String() string {
+	return t.Kind + "/" + t.Namespace + "/" + t.Name
+}
+
+// parseTargets lit les clés « type/namespace/nom » envoyées par l'interface et vérifie que chaque app
+// existe et autorise l'action demandée : on ne fait pas confiance aux cases désactivées dans le HTML.
+func parseTargets(values []string, allowed func(kube.App) bool, action string) ([]target, error) {
 	if len(values) == 0 {
 		return nil, fmt.Errorf("aucune app sélectionnée")
 	}
 	targets := make([]target, 0, len(values))
 	for _, value := range values {
-		namespace, name, found := strings.Cut(value, "/")
-		if !found || len(validation.IsDNS1123Label(namespace)) > 0 || len(validation.IsDNS1123Subdomain(name)) > 0 {
+		parts := strings.SplitN(value, "/", 3)
+		if len(parts) != 3 || parts[0] == "" || len(validation.IsDNS1123Label(parts[1])) > 0 || len(validation.IsDNS1123Subdomain(parts[2])) > 0 {
 			return nil, fmt.Errorf("app « %s » invalide", value)
 		}
-		if !appsWatcher.Exists(namespace, name) {
+		app, found := appsWatcher.Find(parts[0], parts[1], parts[2])
+		if !found {
 			return nil, fmt.Errorf("app « %s » introuvable", value)
 		}
-		targets = append(targets, target{Namespace: namespace, Name: name})
+		if !allowed(app) {
+			return nil, fmt.Errorf("%s impossible sur « %s »", action, value)
+		}
+		targets = append(targets, target{Kind: app.Kind, Namespace: app.Namespace, Name: app.Name})
 	}
 	return targets, nil
 }
@@ -326,7 +337,7 @@ func restartApps(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "formulaire illisible", http.StatusBadRequest)
 		return
 	}
-	targets, err := parseTargets(r.PostForm["app"])
+	targets, err := parseTargets(r.PostForm["app"], func(a kube.App) bool { return a.CanRestart }, "redémarrage")
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -336,8 +347,8 @@ func restartApps(w http.ResponseWriter, r *http.Request) {
 	for _, t := range targets {
 		err := kube.Restart(r.Context(), kubeClient, t.Namespace, t.Name)
 		if err != nil {
-			log.Printf("redémarrage de %s/%s : %v", t.Namespace, t.Name, err)
-			failed = append(failed, t.Namespace+"/"+t.Name)
+			log.Printf("redémarrage de %s : %v", t, err)
+			failed = append(failed, t.String())
 		}
 	}
 	actionResult(w, failed)
@@ -349,7 +360,7 @@ func scaleApps(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "formulaire illisible", http.StatusBadRequest)
 		return
 	}
-	targets, err := parseTargets(r.PostForm["app"])
+	targets, err := parseTargets(r.PostForm["app"], func(a kube.App) bool { return a.CanScale }, "scale")
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -374,8 +385,8 @@ func scaleApps(w http.ResponseWriter, r *http.Request) {
 	for i, t := range targets {
 		err := kube.Scale(r.Context(), kubeClient, t.Namespace, t.Name, replicas[i])
 		if err != nil {
-			log.Printf("scale de %s/%s à %d : %v", t.Namespace, t.Name, replicas[i], err)
-			failed = append(failed, t.Namespace+"/"+t.Name)
+			log.Printf("scale de %s à %d : %v", t, replicas[i], err)
+			failed = append(failed, t.String())
 		}
 	}
 	actionResult(w, failed)

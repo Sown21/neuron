@@ -27,12 +27,20 @@ type Pod struct {
 }
 
 type App struct {
-	Namespace string
-	Name      string
-	Ready     int32
-	Desired   int32
-	State     string
-	Pods      []Pod
+	Kind       string
+	Namespace  string
+	Name       string
+	Ready      int32
+	Desired    int32
+	State      string
+	Pods       []Pod
+	CanRestart bool
+	CanScale   bool
+}
+
+// Key identifie une app de façon unique : deux types différents peuvent porter le même nom dans un namespace.
+func (a App) Key() string {
+	return a.Kind + "/" + a.Namespace + "/" + a.Name
 }
 
 type Group struct {
@@ -52,6 +60,16 @@ var stateRanks = map[string]int{"warn": 0, "rollout": 1, "ok": 2, "off": 3}
 
 func (a App) StateLabel() string {
 	return stateLabels[a.State]
+}
+
+// kindLabels donne un nom plus parlant que le type Kubernetes brut quand c'est utile.
+var kindLabels = map[string]string{}
+
+func (a App) KindLabel() string {
+	if label, ok := kindLabels[a.Kind]; ok {
+		return label
+	}
+	return strings.ToLower(a.Kind)
 }
 
 func (a App) PodsLabel() string {
@@ -186,11 +204,14 @@ func (w *AppsWatcher) toApp(d *appsv1.Deployment) (App, error) {
 	})
 
 	app := App{
-		Namespace: d.Namespace,
-		Name:      d.Name,
-		Ready:     d.Status.ReadyReplicas,
-		Desired:   desired,
-		Pods:      make([]Pod, 0, len(pods)),
+		Kind:       "Deployment",
+		Namespace:  d.Namespace,
+		Name:       d.Name,
+		Ready:      d.Status.ReadyReplicas,
+		Desired:    desired,
+		Pods:       make([]Pod, 0, len(pods)),
+		CanRestart: true,
+		CanScale:   true,
 	}
 	versions := make(map[string]bool)
 	for _, p := range pods {

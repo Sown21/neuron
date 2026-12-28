@@ -110,9 +110,9 @@
     </div>
     <div class="ns-apps">
         {{ range .Apps }}
-        <div class="app-row" data-key="{{ .Namespace }}/{{ .Name }}" data-name="{{ .Name }}" data-state="{{ .State }}" data-desired="{{ .Desired }}">
-            <label class="sel-cell"><input type="checkbox" class="sel-app" aria-label="Sélectionner {{ .Name }}"></label>
-            <span class="app-name">{{ .Name }}</span>
+        <div class="app-row" data-key="{{ .Key }}" data-kind="{{ .Kind }}" data-name="{{ .Name }}" data-state="{{ .State }}" data-desired="{{ .Desired }}" data-restart="{{ .CanRestart }}" data-scale="{{ .CanScale }}">
+            <label class="sel-cell"><input type="checkbox" class="sel-app" aria-label="Sélectionner {{ .Name }}"{{ if not (or .CanRestart .CanScale) }} disabled title="aucune action possible sur ce type"{{ end }}></label>
+            <span class="app-name">{{ .Name }}{{ if ne .Kind "Deployment" }} <span class="kind-tag">{{ .KindLabel }}</span>{{ end }}</span>
             <span class="pods" role="img" aria-label="{{ .PodsLabel }}">
                 {{ range .Pods }}<span class="pod pod-{{ .Kind }}"><span class="tip">{{ .Name }} · <span class="tip-{{ .Kind }}">{{ .Status }}</span></span></span>{{ else }}<span class="no-pods">—</span>{{ end }}
             </span>

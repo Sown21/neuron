@@ -22,7 +22,21 @@ func Scale(ctx context.Context, client *kubernetes.Clientset, namespace, name st
 	return err
 }
 
-func (w *AppsWatcher) Exists(namespace, name string) bool {
-	_, err := w.deployments.Deployments(namespace).Get(name)
-	return err == nil
+// Find retrouve une app à partir de son type, son namespace et son nom, tels qu'affichés dans l'interface.
+func (w *AppsWatcher) Find(kind, namespace, name string) (App, bool) {
+	groups, err := w.Groups()
+	if err != nil {
+		return App{}, false
+	}
+	for _, g := range groups {
+		if g.Namespace != namespace {
+			continue
+		}
+		for _, app := range g.Apps {
+			if app.Kind == kind && app.Name == name {
+				return app, true
+			}
+		}
+	}
+	return App{}, false
 }

@@ -12,7 +12,15 @@ const toolbar = document.getElementById("toolbar");
 const toolbarSpacer = document.getElementById("tb-spacer");
 const toolbarCount = document.getElementById("tb-count");
 
+const restartButton = document.getElementById("tb-restart");
+const scaleButton = document.getElementById("tb-scale");
+
 const view = { filter: "all", closed: new Set(), selected: new Set() };
+
+// Une app est sélectionnable si au moins une action est possible sur son type.
+function selectable(row) {
+    return !row.querySelector(".sel-app").disabled;
+}
 
 function plural(n, one, many) {
     return n + " " + (n > 1 ? many : one);
@@ -50,7 +58,7 @@ function apply() {
             }
         }
 
-        const visibleRows = [...group.querySelectorAll(".app-row:not([hidden])")];
+        const visibleRows = [...group.querySelectorAll(".app-row:not([hidden])")].filter(selectable);
         const selectedRows = visibleRows.filter((row) => view.selected.has(row.dataset.key)).length;
         const nsBox = group.querySelector(".sel-ns");
         nsBox.checked = visibleRows.length > 0 && selectedRows === visibleRows.length;
@@ -79,6 +87,11 @@ function apply() {
     for (const key of [...view.selected]) {
         if (!groupsRoot.querySelector(`.app-row[data-key="${CSS.escape(key)}"]`)) view.selected.delete(key);
     }
+    const selectedRows = [...view.selected].map((key) => groupsRoot.querySelector(`.app-row[data-key="${CSS.escape(key)}"]`));
+    restartButton.disabled = selectedRows.some((row) => row.dataset.restart !== "true");
+    scaleButton.disabled = selectedRows.some((row) => row.dataset.scale !== "true");
+    restartButton.title = restartButton.disabled ? "une app sélectionnée ne peut pas être redémarrée" : "";
+    scaleButton.title = scaleButton.disabled ? "une app sélectionnée ne peut pas être scalée" : "";
     toolbar.hidden = view.selected.size === 0;
     toolbarSpacer.hidden = toolbar.hidden;
     toolbarCount.textContent = plural(view.selected.size, "app sélectionnée", "apps sélectionnées");
@@ -107,7 +120,7 @@ groupsRoot.addEventListener("change", (event) => {
         if (event.target.checked) view.selected.add(key);
         else view.selected.delete(key);
     } else if (event.target.matches(".sel-ns")) {
-        const rows = event.target.closest(".ns-group").querySelectorAll(".app-row:not([hidden])");
+        const rows = [...event.target.closest(".ns-group").querySelectorAll(".app-row:not([hidden])")].filter(selectable);
         for (const row of rows) {
             if (event.target.checked) view.selected.add(row.dataset.key);
             else view.selected.delete(row.dataset.key);
@@ -320,8 +333,8 @@ async function submitAction() {
     }
 }
 
-document.getElementById("tb-restart").addEventListener("click", () => openAction("restart"));
-document.getElementById("tb-scale").addEventListener("click", () => openAction("scale"));
+restartButton.addEventListener("click", () => openAction("restart"));
+scaleButton.addEventListener("click", () => openAction("scale"));
 document.getElementById("dlg-cancel").addEventListener("click", () => dialog.close());
 dlg.confirm.addEventListener("click", submitAction);
 dlg.input.addEventListener("input", refreshAction);
