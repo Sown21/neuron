@@ -132,6 +132,7 @@ type AppsWatcher struct {
 	metricsMu    sync.RWMutex
 	podUsage     map[string]usage
 	nodeUsage    map[string]usage
+	tools        tools
 }
 
 func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespaces []string) (*AppsWatcher, error) {

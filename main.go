@@ -20,6 +20,7 @@ import (
 	"github.com/Sown21/neuron/kube"
 	"github.com/Sown21/neuron/seal"
 	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 )
@@ -85,6 +86,13 @@ func main() {
 	}
 	// metrics-server calcule ses chiffres toutes les 15 s : inutile de l'interroger plus souvent.
 	go appsWatcher.WatchMetrics(context.Background(), metricsClient, 15*time.Second)
+
+	dynamicClient, err := dynamic.NewForConfig(kubeConfig)
+	if err != nil {
+		log.Fatalf("client des outils du cluster : %v", err)
+	}
+	// Argo CD, CNPG, cert-manager, Longhorn : un outil absent ou illisible est ignoré.
+	appsWatcher.WatchTools(context.Background(), dynamicClient, kubeClient.Discovery())
 
 	http.Handle("GET /static/", http.FileServerFS(files))
 	http.HandleFunc("GET /{$}", getIndex)

@@ -6,6 +6,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	appslisters "k8s.io/client-go/listers/apps/v1"
 	corelisters "k8s.io/client-go/listers/core/v1"
 	"k8s.io/client-go/tools/cache"
@@ -14,6 +15,7 @@ import (
 // newTestWatcher construit un AppsWatcher sur des caches remplis à la main, sans cluster.
 func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 	t.Helper()
+	integrations := newTestIntegrations()
 	newIndexer := func() cache.Indexer {
 		return cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc})
 	}
@@ -33,6 +35,8 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 			err = events.Add(obj)
 		case *corev1.Node:
 			err = nodes.Add(obj)
+		case *unstructured.Unstructured:
+			err = integrations.add(obj.(*unstructured.Unstructured))
 		default:
 			t.Fatalf("type non géré dans le test : %T", obj)
 		}
@@ -47,6 +51,7 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 		pods:         corelisters.NewPodLister(pods),
 		events:       corelisters.NewEventLister(events),
 		nodes:        corelisters.NewNodeLister(nodes),
+		tools:        integrations.tools,
 		system:       map[string]bool{},
 		subscribers:  map[chan struct{}]struct{}{},
 	}
