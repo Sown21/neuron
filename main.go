@@ -45,6 +45,11 @@ type AppsData struct {
 	Warnings []kube.Warning
 }
 
+type NodesData struct {
+	Title string
+	Nodes []kube.Node
+}
+
 type SealData struct {
 	Title      string
 	YAML       string
@@ -89,6 +94,8 @@ func main() {
 	http.HandleFunc("GET /apps/events", appsEvents)
 	http.HandleFunc("GET /apps/detail", appDetail)
 	http.HandleFunc("GET /apps/logs", podLogs)
+	http.HandleFunc("GET /nodes", getNodes)
+	http.HandleFunc("GET /nodes/events", nodesEvents)
 	http.HandleFunc("POST /apps/restart", restartApps)
 	http.HandleFunc("POST /apps/scale", scaleApps)
 	log.Println("neuron écoute sur :8080")
@@ -285,6 +292,54 @@ func appsEvents(w http.ResponseWriter, r *http.Request) {
 				log.Printf("rendu des avertissements en direct : %v", err)
 				return
 			}
+		}
+		err := stream.Flush()
+		if err != nil {
+			return
+		}
+	}
+}
+
+func getNodes(w http.ResponseWriter, r *http.Request) {
+	nodes, err := appsWatcher.Nodes(time.Now())
+	if err != nil {
+		internalError(w, "liste des nœuds", err)
+		return
+	}
+	render(w, http.StatusOK, "nodes.html", NodesData{Title: "Nœuds", Nodes: nodes})
+}
+
+// nodesEvents renvoie la liste des nœuds à chaque changement (nœud, pod, métriques).
+func nodesEvents(w http.ResponseWriter, r *http.Request) {
+	changes, unsubscribe := appsWatcher.Subscribe()
+	defer unsubscribe()
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	stream := http.NewResponseController(w)
+
+	heartbeat := time.NewTicker(25 * time.Second)
+	defer heartbeat.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-heartbeat.C:
+			fmt.Fprint(w, ": ping\n\n")
+		case <-changes:
+			nodes, err := appsWatcher.Nodes(time.Now())
+			if err != nil {
+				log.Printf("liste des nœuds en direct : %v", err)
+				return
+			}
+			var buf bytes.Buffer
+			err = templates.ExecuteTemplate(&buf, "nodes-list", nodes)
+			if err != nil {
+				log.Printf("rendu des nœuds en direct : %v", err)
+				return
+			}
+			writeSSE(w, "", buf.String())
 		}
 		err := stream.Flush()
 		if err != nil {

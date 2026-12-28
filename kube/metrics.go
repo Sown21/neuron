@@ -28,22 +28,21 @@ func NewMetricsClient(config *rest.Config) (metricsclient.Interface, error) {
 // « watch » : on relit donc la liste complète. S'il ne répond pas, les chiffres disparaissent
 // de l'interface mais le reste continue de fonctionner.
 func (w *AppsWatcher) WatchMetrics(ctx context.Context, client metricsclient.Interface, every time.Duration) {
-	failing := false
+	podsFailing, nodesFailing := false, false
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
-		list, err := client.MetricsV1beta1().PodMetricses("").List(ctx, metav1.ListOptions{})
-		switch {
-		case err != nil && !failing:
-			log.Printf("métriques indisponibles (metrics-server) : %v", err)
-			failing = true
+		pods, err := client.MetricsV1beta1().PodMetricses("").List(ctx, metav1.ListOptions{})
+		if reportMetrics("pods", err, &podsFailing) {
+			w.SetPodMetrics(pods.Items)
+		} else {
 			w.SetPodMetrics(nil)
-		case err == nil:
-			if failing {
-				log.Println("métriques de nouveau disponibles")
-				failing = false
-			}
-			w.SetPodMetrics(list.Items)
+		}
+		nodes, err := client.MetricsV1beta1().NodeMetricses().List(ctx, metav1.ListOptions{})
+		if reportMetrics("nœuds", err, &nodesFailing) {
+			w.SetNodeMetrics(nodes.Items)
+		} else {
+			w.SetNodeMetrics(nil)
 		}
 		select {
 		case <-ctx.Done():
@@ -51,6 +50,20 @@ func (w *AppsWatcher) WatchMetrics(ctx context.Context, client metricsclient.Int
 		case <-ticker.C:
 		}
 	}
+}
+
+// reportMetrics journalise une seule fois le passage en panne puis le retour à la normale,
+// pour ne pas écrire une ligne toutes les 15 s. Renvoie vrai si la lecture a réussi.
+func reportMetrics(what string, err error, failing *bool) bool {
+	switch {
+	case err != nil && !*failing:
+		log.Printf("métriques des %s indisponibles (metrics-server) : %v", what, err)
+		*failing = true
+	case err == nil && *failing:
+		log.Printf("métriques des %s de nouveau disponibles", what)
+		*failing = false
+	}
+	return err == nil
 }
 
 // SetPodMetrics remplace les consommations connues et prévient les pages ouvertes.
