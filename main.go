@@ -6,6 +6,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -264,7 +265,7 @@ func appsEvents(w http.ResponseWriter, r *http.Request) {
 				log.Printf("rendu des apps en direct : %v", err)
 				return
 			}
-			fmt.Fprintf(w, "data: %s\n\n", rows)
+			writeSSE(w, "", rows)
 			err = sendWarnings(w)
 			if err != nil {
 				log.Printf("rendu des avertissements en direct : %v", err)
@@ -290,8 +291,22 @@ func sendWarnings(w http.ResponseWriter) error {
 	if err != nil {
 		return fmt.Errorf("rendu du template apps-warnings : %w", err)
 	}
-	fmt.Fprintf(w, "event: warnings\ndata: %s\n\n", strings.ReplaceAll(buf.String(), "\n", ""))
+	writeSSE(w, "warnings", buf.String())
 	return nil
+}
+
+// sseLineBreaks : pour un navigateur, \r, \n et \r\n terminent tous une ligne SSE.
+// Les messages d'événements viennent en partie des apps (réponse d'une sonde HTTP en échec) :
+// un saut de ligne laissé dans le contenu permettrait d'injecter des lignes « data: » ou « event: ».
+var sseLineBreaks = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ")
+
+// writeSSE écrit une trame Server-Sent Events sur une seule ligne « data: ».
+// Un nom d'événement vide envoie un message par défaut (onmessage côté navigateur).
+func writeSSE(w io.Writer, event, payload string) {
+	if event != "" {
+		fmt.Fprintf(w, "event: %s\n", event)
+	}
+	fmt.Fprintf(w, "data: %s\n\n", sseLineBreaks.Replace(payload))
 }
 
 func renderAppRows() (string, error) {
@@ -304,7 +319,7 @@ func renderAppRows() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("rendu du template apps-groups : %w", err)
 	}
-	return strings.ReplaceAll(buf.String(), "\n", ""), nil
+	return buf.String(), nil
 }
 
 var defaultSystemNamespaces = []string{
