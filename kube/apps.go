@@ -249,7 +249,8 @@ func (w *AppsWatcher) workloads() ([]workload, error) {
 		result = append(result, workload{
 			kind: "StatefulSet", namespace: s.Namespace, name: s.Name, selector: s.Spec.Selector,
 			desired: replicasOrOne(s.Spec.Replicas), ready: s.Status.ReadyReplicas,
-			rolling: s.Status.UpdateRevision != "" && s.Status.CurrentRevision != s.Status.UpdateRevision,
+			rolling:    s.Status.UpdateRevision != "" && s.Status.CurrentRevision != s.Status.UpdateRevision,
+			canRestart: true, canScale: true,
 		})
 	}
 	for _, d := range daemonSets {
@@ -257,7 +258,8 @@ func (w *AppsWatcher) workloads() ([]workload, error) {
 		result = append(result, workload{
 			kind: "DaemonSet", namespace: d.Namespace, name: d.Name, selector: d.Spec.Selector,
 			desired: d.Status.DesiredNumberScheduled, ready: d.Status.NumberReady,
-			rolling: d.Status.UpdatedNumberScheduled < d.Status.DesiredNumberScheduled,
+			rolling:    d.Status.UpdatedNumberScheduled < d.Status.DesiredNumberScheduled,
+			canRestart: true,
 		})
 	}
 	return result, nil

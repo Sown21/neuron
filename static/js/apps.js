@@ -194,6 +194,7 @@ function openAction(kind) {
             key,
             ns: group.dataset.ns,
             name: row.dataset.name,
+            kindLabel: row.querySelector(".kind-tag")?.textContent ?? "",
             system: group.dataset.system === "true",
             desired: Number(row.dataset.desired),
             ready: row.querySelectorAll(".pod-ready").length,
@@ -214,7 +215,7 @@ function openAction(kind) {
         const name = document.createElement("span");
         name.textContent = app.name;
         const ns = document.createElement("small");
-        ns.textContent = app.ns + (app.system ? " · système" : "");
+        ns.textContent = app.ns + (app.kindLabel ? " · " + app.kindLabel : "") + (app.system ? " · système" : "");
         label.append(name, ns);
 
         app.preview = document.createElement("span");

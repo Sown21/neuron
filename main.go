@@ -345,7 +345,7 @@ func restartApps(w http.ResponseWriter, r *http.Request) {
 
 	var failed []string
 	for _, t := range targets {
-		err := kube.Restart(r.Context(), kubeClient, t.Namespace, t.Name)
+		err := kube.Restart(r.Context(), kubeClient, t.Kind, t.Namespace, t.Name)
 		if err != nil {
 			log.Printf("redémarrage de %s : %v", t, err)
 			failed = append(failed, t.String())
@@ -383,7 +383,7 @@ func scaleApps(w http.ResponseWriter, r *http.Request) {
 
 	var failed []string
 	for i, t := range targets {
-		err := kube.Scale(r.Context(), kubeClient, t.Namespace, t.Name, replicas[i])
+		err := kube.Scale(r.Context(), kubeClient, t.Kind, t.Namespace, t.Name, replicas[i])
 		if err != nil {
 			log.Printf("scale de %s à %d : %v", t, replicas[i], err)
 			failed = append(failed, t.String())
