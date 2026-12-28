@@ -4,10 +4,12 @@ import (
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	appslisters "k8s.io/client-go/listers/apps/v1"
+	batchlisters "k8s.io/client-go/listers/batch/v1"
 	corelisters "k8s.io/client-go/listers/core/v1"
 	"k8s.io/client-go/tools/cache"
 )
@@ -20,6 +22,7 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 		return cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc})
 	}
 	deployments, statefulSets, daemonSets, pods, events, nodes := newIndexer(), newIndexer(), newIndexer(), newIndexer(), newIndexer(), newIndexer()
+	cronJobs, jobs := newIndexer(), newIndexer()
 	for _, obj := range objects {
 		var err error
 		switch obj.(type) {
@@ -35,6 +38,10 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 			err = events.Add(obj)
 		case *corev1.Node:
 			err = nodes.Add(obj)
+		case *batchv1.CronJob:
+			err = cronJobs.Add(obj)
+		case *batchv1.Job:
+			err = jobs.Add(obj)
 		case *unstructured.Unstructured:
 			err = integrations.add(obj.(*unstructured.Unstructured))
 		default:
@@ -51,6 +58,8 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 		pods:         corelisters.NewPodLister(pods),
 		events:       corelisters.NewEventLister(events),
 		nodes:        corelisters.NewNodeLister(nodes),
+		cronJobs:     batchlisters.NewCronJobLister(cronJobs),
+		jobs:         batchlisters.NewJobLister(jobs),
 		tools:        integrations.tools,
 		system:       map[string]bool{},
 		subscribers:  map[chan struct{}]struct{}{},

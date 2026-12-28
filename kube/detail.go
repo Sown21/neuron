@@ -37,6 +37,7 @@ type AppDetail struct {
 	Database   *Database // base CloudNativePG, si l'app en est une
 	ArgoApps   []ArgoApp // applications Argo CD qui déploient dans ce namespace
 	Volumes    []Volume  // volumes Longhorn des pods de l'app
+	Cron       *CronInfo // planning et exécutions, pour un CronJob
 }
 
 // Detail construit la fiche d'une app à partir des caches, sans appel à l'API.
@@ -80,6 +81,9 @@ func (w *AppsWatcher) Detail(kind, namespace, name string, now time.Time) (AppDe
 		detail.Warnings = appWarnings(app, warnings)
 	}
 	w.addToolDetails(&detail, now)
+	if kind == "CronJob" {
+		detail.Cron = w.cronInfo(namespace, name, now)
+	}
 	return detail, true
 }
 
@@ -98,6 +102,10 @@ func (w *AppsWatcher) podSpec(kind, namespace, name string, pods []*corev1.Pod) 
 	case "DaemonSet":
 		if d, err := w.daemonSets.DaemonSets(namespace).Get(name); err == nil {
 			return d.Spec.Template.Spec, true
+		}
+	case "CronJob":
+		if c, err := w.cronJobs.CronJobs(namespace).Get(name); err == nil {
+			return c.Spec.JobTemplate.Spec.Template.Spec, true
 		}
 	}
 	if len(pods) > 0 {
@@ -119,7 +127,8 @@ func appWarnings(app App, warnings []Warning) []Warning {
 			continue
 		}
 		ownReplicaSet := app.Kind == "Deployment" && strings.HasPrefix(warning.Object, "replicaset/"+app.Name+"-")
-		if objects[warning.Object] || ownReplicaSet {
+		ownJob := app.Kind == "CronJob" && strings.HasPrefix(warning.Object, "job/"+app.Name+"-")
+		if objects[warning.Object] || ownReplicaSet || ownJob {
 			result = append(result, warning)
 		}
 	}

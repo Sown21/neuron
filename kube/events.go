@@ -38,7 +38,7 @@ func (w *AppsWatcher) Warnings(now time.Time) ([]Warning, error) {
 	}
 
 	// Les problèmes en cours des outils (Argo CD, CNPG, cert-manager, Longhorn) passent en premier.
-	tool := w.toolWarnings(now)
+	tool := append(w.toolWarnings(now), w.cronWarnings(now)...)
 	warnings := tool
 	for _, e := range events {
 		if e.Type != corev1.EventTypeWarning {
