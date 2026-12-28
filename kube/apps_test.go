@@ -193,3 +193,67 @@ func TestSameNameDifferentKinds(t *testing.T) {
 		t.Fatalf("attendu 1 namespace avec 2 apps, obtenu %+v", groups)
 	}
 }
+
+func ownedPod(namespace, name, apiVersion, kind, owner string, phase corev1.PodPhase, ready bool) *corev1.Pod {
+	p := testPod(namespace, name, nil, ready)
+	p.Status.Phase = phase
+	p.OwnerReferences = []metav1.OwnerReference{{APIVersion: apiVersion, Kind: kind, Name: owner, Controller: ptr(true)}}
+	return p
+}
+
+func TestCNPGClusterPods(t *testing.T) {
+	w := newTestWatcher(t,
+		ownedPod("calinetic", "calinetic-db-1", "postgresql.cnpg.io/v1", "Cluster", "calinetic-db", corev1.PodRunning, true),
+		ownedPod("calinetic", "calinetic-db-2", "postgresql.cnpg.io/v1", "Cluster", "calinetic-db", corev1.PodRunning, true),
+	)
+
+	app := findApp(t, w, "Cluster", "calinetic", "calinetic-db")
+
+	if len(app.Pods) != 2 || app.Desired != 2 || app.Ready != 2 || app.State != "ok" {
+		t.Errorf("attendu 2 pods prêts et l'état ok, obtenu %+v", app)
+	}
+	if app.CanRestart || app.CanScale {
+		t.Errorf("une base CNPG doit rester en lecture seule : %+v", app)
+	}
+	if app.KindLabel() != "postgres" {
+		t.Errorf("libellé = %q, attendu postgres", app.KindLabel())
+	}
+}
+
+func TestJobPodsIgnoreSucceeded(t *testing.T) {
+	w := newTestWatcher(t,
+		ownedPod("backup", "backup-1-a", "batch/v1", "Job", "backup-1", corev1.PodSucceeded, false),
+		ownedPod("backup", "backup-2-a", "batch/v1", "Job", "backup-2", corev1.PodRunning, true),
+	)
+
+	if _, ok := w.Find("Job", "backup", "backup-1"); ok {
+		t.Error("un Job terminé avec succès ne doit pas apparaître")
+	}
+	app := findApp(t, w, "Job", "backup", "backup-2")
+	if app.State != "ok" || len(app.Pods) != 1 {
+		t.Errorf("attendu un Job en cours à l'état ok, obtenu %+v", app)
+	}
+}
+
+func TestPodOfWorkloadNotDuplicated(t *testing.T) {
+	pod := ownedPod("web", "front-abc", "apps/v1", "ReplicaSet", "front-6d5f", corev1.PodRunning, true)
+	pod.Labels = map[string]string{"app": "front", "pod-template-hash": "6d5f"}
+	w := newTestWatcher(t, testDeployment("web", "front", 1, 1), pod)
+
+	groups, err := w.Groups()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || len(groups[0].Apps) != 1 {
+		t.Fatalf("le pod du Deployment ne doit pas réapparaître via son ReplicaSet : %+v", groups)
+	}
+}
+
+func TestPodWithoutOwner(t *testing.T) {
+	w := newTestWatcher(t, testPod("debug", "busybox", nil, true))
+
+	app := findApp(t, w, "Pod", "debug", "busybox")
+	if len(app.Pods) != 1 || app.CanRestart || app.CanScale {
+		t.Errorf("un pod seul doit apparaître en lecture seule, obtenu %+v", app)
+	}
+}

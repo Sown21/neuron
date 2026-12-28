@@ -12,6 +12,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/informers"
 	"k8s.io/client-go/kubernetes"
 	appslisters "k8s.io/client-go/listers/apps/v1"
@@ -35,6 +36,7 @@ type App struct {
 	Pods       []Pod
 	CanRestart bool
 	CanScale   bool
+	label      string // libellé du type quand le Kind brut est peu parlant (ex. « postgres »)
 }
 
 // Key identifie une app de façon unique : deux types différents peuvent porter le même nom dans un namespace.
@@ -61,14 +63,16 @@ func (a App) StateLabel() string {
 	return stateLabels[a.State]
 }
 
-// kindLabels donne un nom plus parlant que le type Kubernetes brut quand c'est utile.
-var kindLabels = map[string]string{}
-
 func (a App) KindLabel() string {
-	if label, ok := kindLabels[a.Kind]; ok {
-		return label
+	if a.label != "" {
+		return a.label
 	}
 	return strings.ToLower(a.Kind)
+}
+
+// ownerLabels donne un libellé plus parlant à certains types d'opérateurs, par groupe d'API.
+var ownerLabels = map[string]string{
+	"postgresql.cnpg.io": "postgres",
 }
 
 func (a App) PodsLabel() string {
@@ -144,11 +148,23 @@ func (w *AppsWatcher) Groups() ([]Group, error) {
 	}
 
 	byNamespace := make(map[string][]App)
+	claimed := make(map[string]bool)
 	for _, wl := range workloads {
 		app, err := w.toApp(wl)
 		if err != nil {
 			return nil, err
 		}
+		byNamespace[app.Namespace] = append(byNamespace[app.Namespace], app)
+		for _, p := range app.Pods {
+			claimed[app.Namespace+"/"+p.Name] = true
+		}
+	}
+
+	others, err := w.otherApps(claimed)
+	if err != nil {
+		return nil, err
+	}
+	for _, app := range others {
 		byNamespace[app.Namespace] = append(byNamespace[app.Namespace], app)
 	}
 
@@ -286,6 +302,67 @@ func (w *AppsWatcher) toApp(wl workload) (App, error) {
 	}
 	app.State = appState(app.Desired, app.Ready, wl.rolling || len(versions) > 1)
 	return app, nil
+}
+
+// otherApps regroupe les pods qu'aucun Deployment, StatefulSet ou DaemonSet ne réclame
+// (bases CloudNativePG, Jobs, composants internes de Longhorn…) par propriétaire.
+// Ces apps sont en lecture seule : leur cycle de vie appartient à un opérateur.
+func (w *AppsWatcher) otherApps(claimed map[string]bool) ([]App, error) {
+	pods, err := w.pods.List(labels.Everything())
+	if err != nil {
+		return nil, fmt.Errorf("lecture du cache des pods : %w", err)
+	}
+	slices.SortFunc(pods, func(a, b *corev1.Pod) int {
+		return cmp.Compare(a.Name, b.Name)
+	})
+
+	byOwner := make(map[string]*App)
+	var order []string
+	for _, p := range pods {
+		// Un pod terminé avec succès (Job fini) n'apporte rien : on ne le montre pas.
+		if claimed[p.Namespace+"/"+p.Name] || p.Status.Phase == corev1.PodSucceeded {
+			continue
+		}
+		kind, name, label := "Pod", p.Name, ""
+		if owner := podOwner(p); owner != nil {
+			kind, name = owner.Kind, owner.Name
+			if gv, err := schema.ParseGroupVersion(owner.APIVersion); err == nil {
+				label = ownerLabels[gv.Group]
+			}
+		}
+		key := kind + "/" + p.Namespace + "/" + name
+		app, found := byOwner[key]
+		if !found {
+			app = &App{Kind: kind, Namespace: p.Namespace, Name: name, label: label}
+			byOwner[key] = app
+			order = append(order, key)
+		}
+		pod := toPod(p)
+		app.Pods = append(app.Pods, pod)
+		app.Desired++
+		if pod.Kind == "ready" {
+			app.Ready++
+		}
+	}
+
+	apps := make([]App, 0, len(order))
+	for _, key := range order {
+		app := byOwner[key]
+		app.State = appState(app.Desired, app.Ready, false)
+		apps = append(apps, *app)
+	}
+	return apps, nil
+}
+
+// podOwner renvoie le contrôleur du pod, ou à défaut son premier propriétaire.
+func podOwner(p *corev1.Pod) *metav1.OwnerReference {
+	if owner := metav1.GetControllerOf(p); owner != nil {
+		return owner
+	}
+	if len(p.OwnerReferences) > 0 {
+		return &p.OwnerReferences[0]
+	}
+	return nil
 }
 
 func appState(desired, ready int32, rolling bool) string {

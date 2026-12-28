@@ -63,6 +63,7 @@ function apply() {
         const nsBox = group.querySelector(".sel-ns");
         nsBox.checked = visibleRows.length > 0 && selectedRows === visibleRows.length;
         nsBox.indeterminate = selectedRows > 0 && selectedRows < visibleRows.length;
+        nsBox.disabled = visibleRows.length === 0;
 
         const open = !view.closed.has(ns) || query !== "";
         group.hidden = visible === 0;
