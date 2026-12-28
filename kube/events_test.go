@@ -30,6 +30,9 @@ func TestWarningsRecentFirst(t *testing.T) {
 		testEvent("monitoring", "e2", "Pod", "alertmanager-0", "Unhealthy", now.Add(-2*time.Minute)),
 		normal,
 		testEvent("web", "e4", "Pod", "front-old", "BackOff", now.Add(-2*time.Hour)),
+		testPod("web", "front-abc", nil, false),
+		testPod("web", "front-old", nil, false),
+		testPod("monitoring", "alertmanager-0", nil, false),
 	)
 
 	warnings, err := w.Warnings(now)
@@ -52,7 +55,7 @@ func TestWarningLastSeenFromEventTime(t *testing.T) {
 	e := testEvent("web", "e1", "Pod", "front-abc", "FailedMount", time.Time{})
 	e.LastTimestamp = metav1.Time{}
 	e.EventTime = metav1.NewMicroTime(now.Add(-30 * time.Second))
-	w := newTestWatcher(t, e)
+	w := newTestWatcher(t, e, testPod("web", "front-abc", nil, false))
 
 	warnings, err := w.Warnings(now)
 	if err != nil {
@@ -64,7 +67,10 @@ func TestWarningLastSeenFromEventTime(t *testing.T) {
 }
 
 func TestWarningsMarkSystemNamespaces(t *testing.T) {
-	w := newTestWatcher(t, testEvent("kube-system", "e1", "Pod", "coredns-x", "Unhealthy", now.Add(-time.Minute)))
+	w := newTestWatcher(t,
+		testEvent("kube-system", "e1", "Pod", "coredns-x", "Unhealthy", now.Add(-time.Minute)),
+		testPod("kube-system", "coredns-x", nil, false),
+	)
 	w.system["kube-system"] = true
 
 	warnings, err := w.Warnings(now)
@@ -73,5 +79,53 @@ func TestWarningsMarkSystemNamespaces(t *testing.T) {
 	}
 	if len(warnings) != 1 || !warnings[0].System {
 		t.Errorf("un avertissement d'un namespace système doit être marqué : %+v", warnings)
+	}
+}
+
+func TestWarningsHideDeletedPods(t *testing.T) {
+	alive := testPod("web", "front-new", nil, true)
+	alive.UID = "uid-new"
+	aliveEvent := testEvent("web", "e1", "Pod", "front-new", "BackOff", now.Add(-time.Minute))
+	aliveEvent.InvolvedObject.UID = "uid-new"
+	goneEvent := testEvent("web", "e2", "Pod", "front-old", "Unhealthy", now.Add(-time.Minute))
+	goneEvent.InvolvedObject.UID = "uid-old"
+	w := newTestWatcher(t, alive, aliveEvent, goneEvent)
+
+	warnings, err := w.Warnings(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) != 1 || warnings[0].Object != "pod/front-new" {
+		t.Errorf("seul l'avertissement du pod encore présent doit rester, obtenu %+v", warnings)
+	}
+}
+
+func TestWarningsHideRecreatedPodWithSameName(t *testing.T) {
+	// Un pod de StatefulSet recréé garde son nom : seul l'UID distingue l'ancien du nouveau.
+	pod := testPod("monitoring", "alertmanager-0", nil, true)
+	pod.UID = "uid-new"
+	old := testEvent("monitoring", "e1", "Pod", "alertmanager-0", "Unhealthy", now.Add(-time.Minute))
+	old.InvolvedObject.UID = "uid-old"
+	w := newTestWatcher(t, pod, old)
+
+	warnings, err := w.Warnings(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("l'avertissement de l'ancien pod du même nom doit disparaître, obtenu %+v", warnings)
+	}
+}
+
+func TestWarningsKeepOtherKinds(t *testing.T) {
+	// Les avertissements qui ne concernent pas un pod (nœud, PVC…) ne dépendent pas du cache des pods.
+	w := newTestWatcher(t, testEvent("data", "e1", "PersistentVolumeClaim", "db-data", "FailedBinding", now.Add(-time.Minute)))
+
+	warnings, err := w.Warnings(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) != 1 {
+		t.Errorf("un avertissement sur un PVC doit rester, obtenu %+v", warnings)
 	}
 }

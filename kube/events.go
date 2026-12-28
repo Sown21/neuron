@@ -8,6 +8,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/labels"
 )
 
@@ -45,6 +46,13 @@ func (w *AppsWatcher) Warnings(now time.Time) ([]Warning, error) {
 		if seen.IsZero() || now.Sub(seen) > warningWindow {
 			continue
 		}
+		gone, err := w.podGone(e.InvolvedObject)
+		if err != nil {
+			return nil, err
+		}
+		if gone {
+			continue
+		}
 		warnings = append(warnings, Warning{
 			Namespace: e.Namespace,
 			Object:    strings.ToLower(e.InvolvedObject.Kind) + "/" + e.InvolvedObject.Name,
@@ -63,6 +71,23 @@ func (w *AppsWatcher) Warnings(now time.Time) ([]Warning, error) {
 		warnings = warnings[:maxWarnings]
 	}
 	return warnings, nil
+}
+
+// podGone dit si l'événement concerne un pod qui n'existe plus : son problème est parti avec lui
+// (ancien pod remplacé lors d'un déploiement). On compare aussi l'UID, car un pod de StatefulSet
+// recréé garde le même nom. Les avertissements sur d'autres objets (nœud, PVC…) sont gardés.
+func (w *AppsWatcher) podGone(ref corev1.ObjectReference) (bool, error) {
+	if ref.Kind != "Pod" {
+		return false, nil
+	}
+	pod, err := w.pods.Pods(ref.Namespace).Get(ref.Name)
+	if apierrors.IsNotFound(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("lecture du cache des pods : %w", err)
+	}
+	return ref.UID != "" && ref.UID != pod.UID, nil
 }
 
 // lastSeen : selon le composant qui l'émet, la date d'un événement est dans series,
