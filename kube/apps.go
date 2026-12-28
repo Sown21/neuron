@@ -21,9 +21,26 @@ import (
 )
 
 type Pod struct {
-	Name   string
-	Status string
-	Kind   string
+	Name     string
+	Status   string
+	Kind     string
+	Restarts int32  // redémarrages cumulés de tous les conteneurs
+	LastExit string // raison du dernier arrêt d'un conteneur, ex. « OOMKilled (code 137) »
+}
+
+// Detail résume les redémarrages pour l'info-bulle ; vide si le pod n'a jamais redémarré.
+func (p Pod) Detail() string {
+	if p.Restarts == 0 {
+		return ""
+	}
+	detail := fmt.Sprintf("%d redémarrage", p.Restarts)
+	if p.Restarts > 1 {
+		detail += "s"
+	}
+	if p.LastExit != "" {
+		detail += ", dernier arrêt : " + p.LastExit
+	}
+	return detail
 }
 
 type App struct {
@@ -82,7 +99,11 @@ func (a App) PodsLabel() string {
 	}
 	parts := make([]string, 0, len(a.Pods))
 	for _, p := range a.Pods {
-		parts = append(parts, p.Name+" "+p.Status)
+		part := p.Name + " " + p.Status
+		if detail := p.Detail(); detail != "" {
+			part += " (" + detail + ")"
+		}
+		parts = append(parts, part)
 	}
 	return strings.Join(parts, ", ")
 }
@@ -394,18 +415,33 @@ func appState(desired, ready int32, rolling bool) string {
 }
 
 func toPod(p *corev1.Pod) Pod {
+	pod := Pod{Name: p.Name}
+	var worst int32 = -1
+	for _, c := range p.Status.ContainerStatuses {
+		pod.Restarts += c.RestartCount
+		// On garde l'arrêt du conteneur qui a le plus redémarré : c'est lui qui pose problème.
+		if t := c.LastTerminationState.Terminated; t != nil && c.RestartCount > worst {
+			worst = c.RestartCount
+			pod.LastExit = fmt.Sprintf("%s (code %d)", cmp.Or(t.Reason, "Terminated"), t.ExitCode)
+		}
+	}
+	pod.Status, pod.Kind = podStatus(p)
+	return pod
+}
+
+func podStatus(p *corev1.Pod) (status, kind string) {
 	if p.DeletionTimestamp != nil {
-		return Pod{Name: p.Name, Status: "Terminating", Kind: "term"}
+		return "Terminating", "term"
 	}
 	for _, c := range p.Status.ContainerStatuses {
 		if c.State.Waiting != nil && c.State.Waiting.Reason != "" {
-			return Pod{Name: p.Name, Status: c.State.Waiting.Reason, Kind: "pending"}
+			return c.State.Waiting.Reason, "pending"
 		}
 	}
 	for _, c := range p.Status.Conditions {
 		if c.Type == corev1.PodReady && c.Status == corev1.ConditionTrue {
-			return Pod{Name: p.Name, Status: string(p.Status.Phase), Kind: "ready"}
+			return string(p.Status.Phase), "ready"
 		}
 	}
-	return Pod{Name: p.Name, Status: string(p.Status.Phase) + ", pas prêt", Kind: "pending"}
+	return string(p.Status.Phase) + ", pas prêt", "pending"
 }
