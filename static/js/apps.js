@@ -166,12 +166,53 @@ systemAlert.addEventListener("click", () => {
     apply();
 });
 
+// Fiche d'une app : panneau latéral chargé depuis le serveur, rafraîchi à chaque changement.
+const drawer = document.getElementById("app-drawer");
+const drawerBody = document.getElementById("drawer-body");
+let drawerKey = null;
+let drawerLoading = null;
+
+async function loadDrawer() {
+    const key = drawerKey;
+    const response = await fetch("/apps/detail?app=" + encodeURIComponent(key));
+    if (key !== drawerKey) return;
+    if (response.ok) {
+        drawerBody.innerHTML = await response.text();
+    } else {
+        drawerBody.innerHTML = "";
+        const gone = document.createElement("p");
+        gone.className = "drawer-empty";
+        gone.textContent = "> " + ((await response.text()).trim() || "fiche indisponible") + "_";
+        drawerBody.append(gone);
+    }
+}
+
+function refreshDrawer() {
+    if (!drawer.open || drawerLoading) return;
+    drawerLoading = loadDrawer().catch(() => {}).finally(() => { drawerLoading = null; });
+}
+
+groupsRoot.addEventListener("click", async (event) => {
+    const open = event.target.closest(".app-open");
+    if (!open) return;
+    drawerKey = open.closest(".app-row").dataset.key;
+    drawerBody.replaceChildren();
+    drawer.showModal();
+    await loadDrawer().catch(() => {});
+});
+document.getElementById("drawer-close").addEventListener("click", () => drawer.close());
+drawer.addEventListener("click", (event) => {
+    if (event.target === drawer) drawer.close();
+});
+drawer.addEventListener("close", () => { drawerKey = null; });
+
 const events = new EventSource("/apps/events");
 events.onopen = () => live.classList.add("on");
 events.onerror = () => live.classList.remove("on");
 events.onmessage = (event) => {
     groupsRoot.innerHTML = event.data;
     apply();
+    refreshDrawer();
 };
 events.addEventListener("warnings", (event) => {
     warningsRoot.innerHTML = event.data;

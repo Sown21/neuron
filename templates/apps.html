@@ -64,6 +64,15 @@
                 <button type="button" class="tb-clear" id="tb-clear">tout désélectionner</button>
             </aside>
 
+            <dialog class="drawer" id="app-drawer" aria-labelledby="drawer-title">
+                <div class="drawer-box">
+                    <button type="button" class="drawer-close" id="drawer-close" aria-label="Fermer la fiche">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg>
+                    </button>
+                    <div id="drawer-body" aria-live="polite"></div>
+                </div>
+            </dialog>
+
             <dialog class="action-dialog" id="action-dialog" aria-labelledby="dlg-title" aria-describedby="dlg-desc">
                 <div class="dlg-box" id="dlg-box">
                     <h2 id="dlg-title"></h2>
@@ -98,6 +107,64 @@
         <script src="/static/js/apps.js"></script>
     </body>
 </html>
+
+{{ define "app-detail" }}
+<header class="drawer-head">
+    <h2 id="drawer-title">{{ .Name }}</h2>
+    <p>
+        <span class="kind-tag">{{ .KindLabel }}</span>
+        <span>{{ .Namespace }}</span>
+        <span class="state state-{{ .State }}">{{ .StateLabel }}</span>
+        <span class="drawer-count">{{ .Ready }}/{{ .Desired }} prêts</span>
+    </p>
+</header>
+
+<section class="drawer-section">
+    <h3>conteneurs</h3>
+    {{ range .Containers }}
+    <div class="drawer-item">
+        <p class="drawer-item-title">{{ .Name }}{{ if .Init }} <span class="kind-tag">init</span>{{ end }}</p>
+        <dl class="drawer-props">
+            <dt>image</dt><dd><code>{{ .Image }}</code></dd>
+            <dt>demandé</dt><dd>{{ or .Requests "—" }}</dd>
+            <dt>limite</dt><dd>{{ or .Limits "—" }}</dd>
+            {{ with .Ports }}<dt>ports</dt><dd>{{ range $i, $p := . }}{{ if $i }}, {{ end }}{{ $p }}{{ end }}</dd>{{ end }}
+            {{ with .Probes }}<dt>sondes</dt><dd>{{ range . }}<span class="drawer-line">{{ . }}</span>{{ end }}</dd>{{ end }}
+        </dl>
+    </div>
+    {{ else }}
+    <p class="drawer-empty">&gt; aucun conteneur connu_</p>
+    {{ end }}
+</section>
+
+<section class="drawer-section">
+    <h3>pods</h3>
+    {{ range .PodDetails }}
+    <div class="drawer-item drawer-pod">
+        <span class="pod pod-{{ .Kind }}{{ if .Restarts }} pod-restarted{{ end }}" aria-hidden="true"></span>
+        <div>
+            <p class="drawer-item-title">{{ .Name }}</p>
+            <p class="drawer-meta"><span class="tip-{{ .Kind }}">{{ .Status }}</span> · {{ .Age }}{{ with .Node }} · {{ . }}{{ end }}{{ with .IP }} · {{ . }}{{ end }}</p>
+            {{ with .Detail }}<p class="drawer-meta tip-restarts">{{ . }}</p>{{ end }}
+        </div>
+    </div>
+    {{ else }}
+    <p class="drawer-empty">&gt; aucun pod_</p>
+    {{ end }}
+</section>
+
+<section class="drawer-section">
+    <h3>avertissements · dernière heure</h3>
+    {{ range .Warnings }}
+    <div class="drawer-item">
+        <p class="drawer-item-title warn-reason">{{ .Reason }}{{ if gt .Count 1 }} ×{{ .Count }}{{ end }} <small>{{ .Age }} · {{ .Object }}</small></p>
+        <p class="drawer-meta">{{ .Message }}</p>
+    </div>
+    {{ else }}
+    <p class="drawer-empty">&gt; rien à signaler_</p>
+    {{ end }}
+</section>
+{{ end }}
 
 {{ define "apps-warnings" }}
 {{ if . }}
@@ -138,7 +205,7 @@
         {{ range .Apps }}
         <div class="app-row" data-key="{{ .Key }}" data-kind="{{ .Kind }}" data-name="{{ .Name }}" data-state="{{ .State }}" data-desired="{{ .Desired }}" data-restart="{{ .CanRestart }}" data-scale="{{ .CanScale }}">
             <label class="sel-cell"><input type="checkbox" class="sel-app" aria-label="Sélectionner {{ .Name }}"{{ if not (or .CanRestart .CanScale) }} disabled title="aucune action possible sur ce type"{{ end }}></label>
-            <span class="app-name">{{ .Name }}{{ if ne .Kind "Deployment" }} <span class="kind-tag">{{ .KindLabel }}</span>{{ end }}</span>
+            <button type="button" class="app-name app-open" aria-haspopup="dialog" title="ouvrir la fiche de {{ .Name }}">{{ .Name }}{{ if ne .Kind "Deployment" }} <span class="kind-tag">{{ .KindLabel }}</span>{{ end }}</button>
             <span class="pods" role="img" aria-label="{{ .PodsLabel }}">
                 {{ range .Pods }}<span class="pod pod-{{ .Kind }}{{ if .Restarts }} pod-restarted{{ end }}"><span class="tip">{{ .Name }} · <span class="tip-{{ .Kind }}">{{ .Status }}</span>{{ with .Detail }}<span class="tip-restarts">{{ . }}</span>{{ end }}</span></span>{{ else }}<span class="no-pods">—</span>{{ end }}
             </span>
