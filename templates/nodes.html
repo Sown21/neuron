@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+    <head>
+        {{ template "head" (printf "%s · Neuron" .Title) }}
+    </head>
+    <body>
+        {{ template "topbar" "nodes" }}
+
+        <main class="container narrow">
+            <hgroup>
+                <h1>NŒUDS</h1>
+                <p>&gt; les machines du cluster_ <span class="live" id="live">● direct</span></p>
+            </hgroup>
+
+            <div id="nodes-list">
+                {{ template "nodes-list" .Nodes }}
+            </div>
+
+            <p class="apps-legend nodes-legend">
+                <span><span class="gauge-swatch gauge-used"></span>utilisé : consommation réelle de la machine, sur sa capacité totale</span>
+                <span><span class="gauge-swatch gauge-reserved"></span>réservé : requests des pods, sur l'allouable (ce qui reste aux pods après le système et kubelet)</span>
+            </p>
+        </main>
+
+        <script src="/static/js/neural-bg.js"></script>
+        <script src="/static/js/nodes.js"></script>
+    </body>
+</html>
+
+{{ define "gauge" }}
+<div class="gauge">
+    <span class="gauge-label">{{ .Label }}</span>
+    {{ if .HasUsage }}
+    <span class="gauge-row" title="utilisé : {{ .Used }}">
+        <span class="gauge-bar gauge-used{{ if ge .UsedPercent 85 }} gauge-high{{ end }}" role="img" aria-label="{{ .Label }} utilisé : {{ .UsedPercent }} %"><span style="width: {{ .UsedBar }}%"></span></span>
+        <span class="gauge-value">{{ .Used }} · {{ .UsedPercent }} %</span>
+    </span>
+    {{ end }}
+    <span class="gauge-row" title="réservé : {{ .Reserved }}">
+        <span class="gauge-bar gauge-reserved{{ if ge .ReservedPercent 85 }} gauge-high{{ end }}" role="img" aria-label="{{ .Label }} réservé : {{ .ReservedPercent }} %"><span style="width: {{ .ReservedBar }}%"></span></span>
+        <span class="gauge-value">{{ .Reserved }} · {{ .ReservedPercent }} %</span>
+    </span>
+</div>
+{{ end }}
+
+{{ define "nodes-list" }}
+{{ range . }}
+<article class="card node-card">
+    <header class="node-head">
+        <h2>{{ .Name }}</h2>
+        <span class="state state-{{ .State }}">{{ .StateLabel }}</span>
+        {{ if .Cordoned }}<span class="kind-tag node-flag">cordonné</span>{{ end }}
+        {{ range .Pressures }}<span class="kind-tag node-flag">pression {{ . }}</span>{{ end }}
+    </header>
+    <p class="node-meta">{{ .Roles }} · {{ .IP }} · {{ .Kubelet }} · depuis {{ .Age }}</p>
+    <p class="node-meta">{{ .OS }} · noyau {{ .Kernel }} · {{ .Arch }}</p>
+    <div class="node-gauges">
+        {{ template "gauge" .CPU }}
+        {{ template "gauge" .Memory }}
+        <div class="gauge">
+            <span class="gauge-label">pods</span>
+            <span class="gauge-row">
+                <span class="gauge-bar gauge-reserved" role="img" aria-label="pods : {{ .Pods }}"><span style="width: {{ .PodsBar }}%"></span></span>
+                <span class="gauge-value">{{ .Pods }}</span>
+            </span>
+        </div>
+    </div>
+</article>
+{{ else }}
+<p class="apps-empty">&gt; aucun nœud_</p>
+{{ end }}
+{{ end }}

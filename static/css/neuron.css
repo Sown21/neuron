@@ -517,6 +517,103 @@ button.app-open:hover {
     text-underline-offset: 4px;
 }
 
+/* Page Nœuds */
+.node-card {
+    padding: 18px 20px;
+}
+.node-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 0 0 8px;
+    padding: 0;
+    background: none;
+    border: 0;
+}
+.node-head h2 {
+    margin: 0;
+    font-family: "Press Start 2P", monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #ffffff;
+    text-shadow: 0 0 10px var(--neon);
+}
+.node-flag {
+    color: var(--neon-accent);
+    border-color: rgba(255, 94, 196, 0.6);
+}
+.node-meta {
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: #b9a3d9;
+    overflow-wrap: anywhere;
+}
+.node-gauges {
+    display: grid;
+    gap: 14px;
+    margin-top: 14px;
+}
+.gauge {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: center;
+}
+.gauge-label {
+    grid-row: span 2;
+    font-size: 13px;
+    color: #8f7bb0;
+}
+.gauge-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    grid-column: 2;
+}
+.gauge-bar {
+    position: relative;
+    flex: 1 1 140px;
+    max-width: 260px;
+    height: 8px;
+    background: rgba(176, 75, 255, 0.18);
+}
+.gauge-bar > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+}
+.gauge-used > span {
+    background: var(--neon-green);
+}
+.gauge-reserved > span {
+    background: var(--neon);
+}
+.gauge-high > span {
+    background: #ffb347;
+}
+.gauge-value {
+    font-size: 12px;
+    color: #d9c8f5;
+    white-space: nowrap;
+}
+.gauge-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 8px;
+    margin-right: 6px;
+}
+.gauge-swatch.gauge-used {
+    background: var(--neon-green);
+}
+.gauge-swatch.gauge-reserved {
+    background: var(--neon);
+}
+.nodes-legend {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
 /* Fiche d'une app : panneau latéral */
 dialog.drawer {
     margin: 0 0 0 auto;

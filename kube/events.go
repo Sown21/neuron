@@ -109,7 +109,9 @@ func age(d time.Duration) string {
 		return fmt.Sprintf("%d s", int(max(d, 0).Seconds()))
 	case d < time.Hour:
 		return fmt.Sprintf("%d min", int(d.Minutes()))
-	default:
+	case d < 48*time.Hour:
 		return fmt.Sprintf("%d h", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%d j", int(d.Hours()/24))
 	}
 }
