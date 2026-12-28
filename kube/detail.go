@@ -42,19 +42,19 @@ func (w *AppsWatcher) Detail(kind, namespace, name string, now time.Time) (AppDe
 	}
 	detail := AppDetail{App: app}
 
+	// On repart des pods de l'app, qui portent déjà leur état et leur consommation.
 	var pods []*corev1.Pod
 	for _, p := range app.Pods {
 		pod, err := w.pods.Pods(namespace).Get(p.Name)
-		if err == nil {
-			pods = append(pods, pod)
+		if err != nil {
+			continue
 		}
-	}
-	for _, p := range pods {
+		pods = append(pods, pod)
 		detail.PodDetails = append(detail.PodDetails, PodDetail{
-			Pod:  toPod(p),
-			Node: p.Spec.NodeName,
-			IP:   p.Status.PodIP,
-			Age:  age(now.Sub(p.CreationTimestamp.Time)),
+			Pod:  p,
+			Node: pod.Spec.NodeName,
+			IP:   pod.Status.PodIP,
+			Age:  age(now.Sub(pod.CreationTimestamp.Time)),
 		})
 	}
 

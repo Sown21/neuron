@@ -117,6 +117,7 @@
         <span class="state state-{{ .State }}">{{ .StateLabel }}</span>
         <span class="drawer-count">{{ .Ready }}/{{ .Desired }} prêts</span>
     </p>
+    {{ with .Usage }}<p class="drawer-usage">{{ . }}{{ if $.HasMemLimit }} · pod le plus chargé à {{ $.MemPercent }} % de sa limite mémoire{{ end }}</p>{{ end }}
 </header>
 
 <section class="drawer-section">
@@ -145,6 +146,7 @@
         <div>
             <p class="drawer-item-title">{{ .Name }}</p>
             <p class="drawer-meta"><span class="tip-{{ .Kind }}">{{ .Status }}</span> · {{ .Age }}{{ with .Node }} · {{ . }}{{ end }}{{ with .IP }} · {{ . }}{{ end }}</p>
+            {{ with .Usage }}<p class="drawer-meta">{{ . }}</p>{{ end }}
             {{ with .Detail }}<p class="drawer-meta tip-restarts">{{ . }}</p>{{ end }}
         </div>
     </div>
@@ -205,7 +207,10 @@
         {{ range .Apps }}
         <div class="app-row" data-key="{{ .Key }}" data-kind="{{ .Kind }}" data-name="{{ .Name }}" data-state="{{ .State }}" data-desired="{{ .Desired }}" data-restart="{{ .CanRestart }}" data-scale="{{ .CanScale }}">
             <label class="sel-cell"><input type="checkbox" class="sel-app" aria-label="Sélectionner {{ .Name }}"{{ if not (or .CanRestart .CanScale) }} disabled title="aucune action possible sur ce type"{{ end }}></label>
-            <button type="button" class="app-name app-open" aria-haspopup="dialog" title="ouvrir la fiche de {{ .Name }}">{{ .Name }}{{ if ne .Kind "Deployment" }} <span class="kind-tag">{{ .KindLabel }}</span>{{ end }}</button>
+            <div class="app-name">
+                <button type="button" class="app-open" aria-haspopup="dialog" title="ouvrir la fiche de {{ .Name }}">{{ .Name }}{{ if ne .Kind "Deployment" }} <span class="kind-tag">{{ .KindLabel }}</span>{{ end }}</button>
+                {{ if .Usage }}<span class="app-usage"><span class="app-usage-text">{{ .Usage }}</span>{{ if .HasMemLimit }} <span class="app-usage-mem"><span class="mem-bar{{ if ge .MemPercent 80 }} mem-high{{ end }}" role="img" aria-label="pod le plus chargé : {{ .MemPercent }} % de sa limite mémoire" title="pod le plus chargé : {{ .MemPercent }} % de sa limite mémoire"><span style="width: {{ .MemBar }}%"></span></span> {{ .MemPercent }} %</span>{{ end }}</span>{{ end }}
+            </div>
             <span class="pods" role="img" aria-label="{{ .PodsLabel }}">
                 {{ range .Pods }}<span class="pod pod-{{ .Kind }}{{ if .Restarts }} pod-restarted{{ end }}"><span class="tip">{{ .Name }} · <span class="tip-{{ .Kind }}">{{ .Status }}</span>{{ with .Detail }}<span class="tip-restarts">{{ . }}</span>{{ end }}</span></span>{{ else }}<span class="no-pods">—</span>{{ end }}
             </span>
