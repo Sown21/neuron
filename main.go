@@ -4,14 +4,17 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Sown21/neuron/kube"
@@ -85,6 +88,7 @@ func main() {
 	http.HandleFunc("GET /apps", getApps)
 	http.HandleFunc("GET /apps/events", appsEvents)
 	http.HandleFunc("GET /apps/detail", appDetail)
+	http.HandleFunc("GET /apps/logs", podLogs)
 	http.HandleFunc("POST /apps/restart", restartApps)
 	http.HandleFunc("POST /apps/scale", scaleApps)
 	log.Println("neuron écoute sur :8080")
@@ -386,6 +390,85 @@ func appDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	render(w, http.StatusOK, "app-detail", detail)
+}
+
+// podLogs relaie en SSE les logs d'un conteneur : événement « logs » (tableau JSON de lignes),
+// puis « end » quand le flux s'arrête. Le pod et le conteneur doivent exister dans le cache.
+// Les lignes ne sont ni stockées ni écrites dans les journaux de neuron.
+func podLogs(w http.ResponseWriter, r *http.Request) {
+	namespace, name, found := strings.Cut(r.URL.Query().Get("pod"), "/")
+	if !found || len(validation.IsDNS1123Label(namespace)) > 0 || len(validation.IsDNS1123Subdomain(name)) > 0 {
+		http.Error(w, "pod invalide", http.StatusBadRequest)
+		return
+	}
+	containers, known := appsWatcher.PodContainers(namespace, name)
+	if !known {
+		http.Error(w, "ce pod n'existe plus", http.StatusNotFound)
+		return
+	}
+	container := r.URL.Query().Get("container")
+	if container == "" {
+		container = containers[0]
+	}
+	if !slices.Contains(containers, container) {
+		http.Error(w, "conteneur inconnu", http.StatusBadRequest)
+		return
+	}
+	previous := r.URL.Query().Get("previous") == "1"
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	stream := http.NewResponseController(w)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	// Un seul écrivain à la fois : la lecture des logs et le ping partagent la réponse.
+	var mu sync.Mutex
+	send := func(event, payload string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		writeSSE(w, event, payload)
+		return stream.Flush()
+	}
+	go func() {
+		ticker := time.NewTicker(25 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				mu.Lock()
+				fmt.Fprint(w, ": ping\n\n")
+				err := stream.Flush()
+				mu.Unlock()
+				if err != nil {
+					cancel()
+					return
+				}
+			}
+		}
+	}()
+
+	err := kube.StreamLogs(ctx, kubeClient, namespace, name, container, previous, func(lines []string) error {
+		payload, err := json.Marshal(lines)
+		if err != nil {
+			return err
+		}
+		return send("logs", string(payload))
+	})
+	if ctx.Err() != nil {
+		return
+	}
+	message := "fin du flux"
+	if err != nil {
+		log.Printf("logs de %s/%s (%s) : %v", namespace, name, container, err)
+		message = "logs indisponibles"
+		if previous {
+			message = "pas de logs précédents pour ce conteneur"
+		}
+	}
+	send("end", message)
 }
 
 // parseTargets lit les clés « type/namespace/nom » envoyées par l'interface et vérifie que chaque app

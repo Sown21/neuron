@@ -628,6 +628,79 @@ button.drawer-close:hover {
     gap: 12px;
     align-items: flex-start;
 }
+.drawer-pod-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+button.drawer-logs-btn,
+button.logs-btn {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: normal;
+    color: #d9c8f5;
+    background: rgba(176, 75, 255, 0.12);
+    border: 1px solid rgba(176, 75, 255, 0.6);
+    border-radius: 0;
+    box-shadow: none;
+}
+button.drawer-logs-btn:hover,
+button.logs-btn:hover,
+button.logs-btn[aria-pressed="true"] {
+    color: #ffffff;
+    background: rgba(176, 75, 255, 0.28);
+}
+.logs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-bottom: 8px;
+}
+.logs-head h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.logs-head select {
+    width: auto;
+    margin: 0;
+    padding: 2px 28px 2px 8px;
+    height: auto;
+    font-size: 12px;
+}
+.logs-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 12px;
+    color: #b9a3d9;
+}
+.logs-option input {
+    margin: 0;
+}
+.logs-output {
+    height: 45vh;
+    margin: 0;
+    padding: 10px;
+    overflow: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #d9c8f5;
+    background: #07030f;
+    border: 1px solid rgba(176, 75, 255, 0.25);
+}
+.logs-status {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: #8f7bb0;
+}
 .drawer-pod .pod {
     flex: 0 0 auto;
     margin-top: 4px;

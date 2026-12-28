@@ -21,9 +21,11 @@ type Container struct {
 
 type PodDetail struct {
 	Pod
-	Node string
-	IP   string
-	Age  string
+	Namespace  string
+	Node       string
+	IP         string
+	Age        string
+	Containers string // noms des conteneurs, séparés par des virgules, pour le choix des logs
 }
 
 // AppDetail est la fiche d'une app : ce que la ligne de la liste résume, en entier.
@@ -50,11 +52,14 @@ func (w *AppsWatcher) Detail(kind, namespace, name string, now time.Time) (AppDe
 			continue
 		}
 		pods = append(pods, pod)
+		containers, _ := w.PodContainers(namespace, p.Name)
 		detail.PodDetails = append(detail.PodDetails, PodDetail{
-			Pod:  p,
-			Node: pod.Spec.NodeName,
-			IP:   pod.Status.PodIP,
-			Age:  age(now.Sub(pod.CreationTimestamp.Time)),
+			Pod:        p,
+			Namespace:  namespace,
+			Node:       pod.Spec.NodeName,
+			IP:         pod.Status.PodIP,
+			Age:        age(now.Sub(pod.CreationTimestamp.Time)),
+			Containers: strings.Join(containers, ","),
 		})
 	}
 
