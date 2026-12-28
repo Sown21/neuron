@@ -131,6 +131,25 @@
     {{ with .Usage }}<p class="drawer-usage">{{ . }}{{ if $.HasMemLimit }} · pod le plus chargé à {{ $.MemPercent }} % de sa limite mémoire{{ end }}</p>{{ end }}
 </header>
 
+{{ with .Cron }}
+<section class="drawer-section">
+    <h3>planning</h3>
+    <dl class="drawer-props">
+        <dt>planning</dt><dd><code>{{ .Schedule }}</code> · {{ .TimeZone }}{{ if .Suspended }} · <span class="warn-reason">suspendu</span>{{ end }}</dd>
+        <dt>lancé</dt><dd>{{ .LastSchedule }}</dd>
+        <dt>réussi</dt><dd>{{ .LastSuccess }}</dd>
+    </dl>
+    {{ range .Runs }}
+    <div class="drawer-item">
+        <p class="drawer-item-title">{{ .Name }} <small class="{{ if .OK }}state-ok{{ else }}warn-reason{{ end }}">{{ .Status }}</small></p>
+        <p class="drawer-meta">{{ with .Started }}{{ . }}{{ end }}{{ with .Duration }} · durée {{ . }}{{ end }}</p>
+    </div>
+    {{ else }}
+    <p class="drawer-empty">&gt; aucune exécution conservée_</p>
+    {{ end }}
+</section>
+{{ end }}
+
 {{ with .Database }}
 <section class="drawer-section">
     <h3>base de données · cloudnative-pg</h3>

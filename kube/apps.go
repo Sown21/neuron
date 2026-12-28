@@ -16,6 +16,7 @@ import (
 	"k8s.io/client-go/informers"
 	"k8s.io/client-go/kubernetes"
 	appslisters "k8s.io/client-go/listers/apps/v1"
+	batchlisters "k8s.io/client-go/listers/batch/v1"
 	corelisters "k8s.io/client-go/listers/core/v1"
 	"k8s.io/client-go/tools/cache"
 )
@@ -60,6 +61,7 @@ type App struct {
 	HasMemLimit bool
 	MemPercent  int
 	label       string // libellé du type quand le Kind brut est peu parlant (ex. « postgres »)
+	stateText   string // libellé d'état propre à l'app (ex. « suspendu » pour un CronJob)
 }
 
 // Key identifie une app de façon unique : deux types différents peuvent porter le même nom dans un namespace.
@@ -84,6 +86,9 @@ var stateLabels = map[string]string{
 var stateRanks = map[string]int{"warn": 0, "rollout": 1, "ok": 2, "sleep": 3, "off": 4}
 
 func (a App) StateLabel() string {
+	if a.stateText != "" {
+		return a.stateText
+	}
 	return stateLabels[a.State]
 }
 
@@ -126,6 +131,8 @@ type AppsWatcher struct {
 	pods         corelisters.PodLister
 	events       corelisters.EventLister
 	nodes        corelisters.NodeLister
+	cronJobs     batchlisters.CronJobLister
+	jobs         batchlisters.JobLister
 	system       map[string]bool
 	mu           sync.Mutex
 	subscribers  map[chan struct{}]struct{}
@@ -143,6 +150,8 @@ func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespac
 	pods := factory.Core().V1().Pods()
 	events := factory.Core().V1().Events()
 	nodes := factory.Core().V1().Nodes()
+	cronJobs := factory.Batch().V1().CronJobs()
+	jobs := factory.Batch().V1().Jobs()
 
 	watcher := &AppsWatcher{
 		deployments:  deployments.Lister(),
@@ -151,6 +160,8 @@ func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespac
 		pods:         pods.Lister(),
 		events:       events.Lister(),
 		nodes:        nodes.Lister(),
+		cronJobs:     cronJobs.Lister(),
+		jobs:         jobs.Lister(),
 		system:       make(map[string]bool),
 		subscribers:  make(map[chan struct{}]struct{}),
 	}
@@ -164,7 +175,7 @@ func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespac
 		DeleteFunc: func(obj any) { watcher.notify() },
 	}
 	for _, informer := range []cache.SharedIndexInformer{
-		deployments.Informer(), statefulSets.Informer(), daemonSets.Informer(), pods.Informer(), events.Informer(), nodes.Informer(),
+		deployments.Informer(), statefulSets.Informer(), daemonSets.Informer(), pods.Informer(), events.Informer(), nodes.Informer(), cronJobs.Informer(), jobs.Informer(),
 	} {
 		_, err := informer.AddEventHandler(handler)
 		if err != nil {
@@ -202,6 +213,15 @@ func (w *AppsWatcher) Groups() ([]Group, error) {
 		for _, p := range app.Pods {
 			claimed[app.Namespace+"/"+p.Name] = true
 		}
+	}
+
+	crons, err := w.cronApps(claimed)
+	if err != nil {
+		return nil, err
+	}
+	for _, app := range crons {
+		w.addUsage(&app)
+		byNamespace[app.Namespace] = append(byNamespace[app.Namespace], app)
 	}
 
 	others, err := w.otherApps(claimed)
