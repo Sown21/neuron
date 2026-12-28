@@ -7,6 +7,8 @@ const systemLabel = document.getElementById("system-label");
 const empty = document.getElementById("apps-empty");
 const chips = document.querySelectorAll("[data-filter]");
 const live = document.getElementById("live");
+const warningsRoot = document.getElementById("apps-warnings");
+let warningsOpen = false;
 
 const toolbar = document.getElementById("toolbar");
 const toolbarSpacer = document.getElementById("tb-spacer");
@@ -74,6 +76,8 @@ function apply() {
         anyVisible = anyVisible || visible > 0;
     }
 
+    applyWarnings(query);
+
     for (const [state, n] of Object.entries(counts)) {
         document.querySelector(`[data-count="${state}"]`).textContent = n;
     }
@@ -97,6 +101,26 @@ function apply() {
     toolbarSpacer.hidden = toolbar.hidden;
     toolbarCount.textContent = plural(view.selected.size, "app sélectionnée", "apps sélectionnées");
 }
+
+// Les avertissements suivent la recherche et la case « afficher le système », comme les apps.
+function applyWarnings(query) {
+    const feed = warningsRoot.querySelector(".warn-feed");
+    if (!feed) return;
+    let visible = 0;
+    for (const item of feed.querySelectorAll(".warn-item")) {
+        const inScope = showSystem.checked || item.dataset.system !== "true";
+        const matches = !query || item.dataset.search.toLowerCase().includes(query);
+        item.hidden = !(inScope && matches);
+        if (!item.hidden) visible++;
+    }
+    feed.querySelector(".warn-count").textContent = visible;
+    feed.hidden = visible === 0;
+    feed.open = warningsOpen;
+}
+
+warningsRoot.addEventListener("toggle", (event) => {
+    if (event.target.matches(".warn-feed")) warningsOpen = event.target.open;
+}, true);
 
 for (const chip of chips) {
     chip.addEventListener("click", () => {
@@ -149,6 +173,10 @@ events.onmessage = (event) => {
     groupsRoot.innerHTML = event.data;
     apply();
 };
+events.addEventListener("warnings", (event) => {
+    warningsRoot.innerHTML = event.data;
+    apply();
+});
 
 apply();
 

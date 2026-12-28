@@ -113,6 +113,7 @@ type AppsWatcher struct {
 	statefulSets appslisters.StatefulSetLister
 	daemonSets   appslisters.DaemonSetLister
 	pods         corelisters.PodLister
+	events       corelisters.EventLister
 	system       map[string]bool
 	mu           sync.Mutex
 	subscribers  map[chan struct{}]struct{}
@@ -124,12 +125,14 @@ func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespac
 	statefulSets := factory.Apps().V1().StatefulSets()
 	daemonSets := factory.Apps().V1().DaemonSets()
 	pods := factory.Core().V1().Pods()
+	events := factory.Core().V1().Events()
 
 	watcher := &AppsWatcher{
 		deployments:  deployments.Lister(),
 		statefulSets: statefulSets.Lister(),
 		daemonSets:   daemonSets.Lister(),
 		pods:         pods.Lister(),
+		events:       events.Lister(),
 		system:       make(map[string]bool),
 		subscribers:  make(map[chan struct{}]struct{}),
 	}
@@ -143,7 +146,7 @@ func WatchApps(ctx context.Context, client *kubernetes.Clientset, systemNamespac
 		DeleteFunc: func(obj any) { watcher.notify() },
 	}
 	for _, informer := range []cache.SharedIndexInformer{
-		deployments.Informer(), statefulSets.Informer(), daemonSets.Informer(), pods.Informer(),
+		deployments.Informer(), statefulSets.Informer(), daemonSets.Informer(), pods.Informer(), events.Informer(),
 	} {
 		_, err := informer.AddEventHandler(handler)
 		if err != nil {

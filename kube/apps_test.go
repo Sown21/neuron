@@ -17,7 +17,7 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 	newIndexer := func() cache.Indexer {
 		return cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc})
 	}
-	deployments, statefulSets, daemonSets, pods := newIndexer(), newIndexer(), newIndexer(), newIndexer()
+	deployments, statefulSets, daemonSets, pods, events := newIndexer(), newIndexer(), newIndexer(), newIndexer(), newIndexer()
 	for _, obj := range objects {
 		var err error
 		switch obj.(type) {
@@ -29,6 +29,8 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 			err = daemonSets.Add(obj)
 		case *corev1.Pod:
 			err = pods.Add(obj)
+		case *corev1.Event:
+			err = events.Add(obj)
 		default:
 			t.Fatalf("type non géré dans le test : %T", obj)
 		}
@@ -41,6 +43,7 @@ func newTestWatcher(t *testing.T, objects ...any) *AppsWatcher {
 		statefulSets: appslisters.NewStatefulSetLister(statefulSets),
 		daemonSets:   appslisters.NewDaemonSetLister(daemonSets),
 		pods:         corelisters.NewPodLister(pods),
+		events:       corelisters.NewEventLister(events),
 		system:       map[string]bool{},
 		subscribers:  map[chan struct{}]struct{}{},
 	}
