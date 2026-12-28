@@ -55,9 +55,10 @@ var stateLabels = map[string]string{
 	"warn":    "en attente",
 	"rollout": "redémarre",
 	"off":     "arrêté",
+	"sleep":   "en veille",
 }
 
-var stateRanks = map[string]int{"warn": 0, "rollout": 1, "ok": 2, "off": 3}
+var stateRanks = map[string]int{"warn": 0, "rollout": 1, "ok": 2, "sleep": 3, "off": 4}
 
 func (a App) StateLabel() string {
 	return stateLabels[a.State]
@@ -221,6 +222,13 @@ type workload struct {
 	versionKey string // sinon, label des pods qui change à chaque version (Deployment)
 	canRestart bool
 	canScale   bool
+	sleepy     bool // mis en veille à 0 pod par Sablier quand personne ne s'en sert
+}
+
+// sablierManaged dit si Sablier gère l'app : il la met à 0 pod quand elle ne sert pas
+// et la relance à la première requête. À 0 pod, elle est donc en veille, pas arrêtée.
+func sablierManaged(labels map[string]string) bool {
+	return labels["sablier.enable"] == "true"
 }
 
 func (w *AppsWatcher) workloads() ([]workload, error) {
@@ -243,6 +251,7 @@ func (w *AppsWatcher) workloads() ([]workload, error) {
 			kind: "Deployment", namespace: d.Namespace, name: d.Name, selector: d.Spec.Selector,
 			desired: replicasOrOne(d.Spec.Replicas), ready: d.Status.ReadyReplicas,
 			versionKey: "pod-template-hash", canRestart: true, canScale: true,
+			sleepy: sablierManaged(d.Labels),
 		})
 	}
 	for _, s := range statefulSets {
@@ -251,6 +260,7 @@ func (w *AppsWatcher) workloads() ([]workload, error) {
 			desired: replicasOrOne(s.Spec.Replicas), ready: s.Status.ReadyReplicas,
 			rolling:    s.Status.UpdateRevision != "" && s.Status.CurrentRevision != s.Status.UpdateRevision,
 			canRestart: true, canScale: true,
+			sleepy: sablierManaged(s.Labels),
 		})
 	}
 	for _, d := range daemonSets {
@@ -303,6 +313,9 @@ func (w *AppsWatcher) toApp(wl workload) (App, error) {
 		}
 	}
 	app.State = appState(app.Desired, app.Ready, wl.rolling || len(versions) > 1)
+	if app.State == "off" && wl.sleepy {
+		app.State = "sleep"
+	}
 	return app, nil
 }
 

@@ -28,7 +28,7 @@ function plural(n, one, many) {
 
 function apply() {
     const query = search.value.trim().toLowerCase();
-    const counts = { ok: 0, warn: 0, off: 0 };
+    const counts = { ok: 0, warn: 0, off: 0, sleep: 0 };
     let systemApps = 0;
     let systemIssues = 0;
     let anyVisible = false;

@@ -257,3 +257,29 @@ func TestPodWithoutOwner(t *testing.T) {
 		t.Errorf("un pod seul doit apparaître en lecture seule, obtenu %+v", app)
 	}
 }
+
+func TestSablierAppAsleep(t *testing.T) {
+	d := testDeployment("tools", "stirling-pdf", 0, 0)
+	d.Labels = map[string]string{"sablier.enable": "true"}
+	w := newTestWatcher(t, d, testDeployment("tools", "old-app", 0, 0))
+
+	asleep := findApp(t, w, "Deployment", "tools", "stirling-pdf")
+	if asleep.State != "sleep" || asleep.StateLabel() != "en veille" {
+		t.Errorf("une app Sablier à 0 pod doit être en veille, obtenu %q (%q)", asleep.State, asleep.StateLabel())
+	}
+	stopped := findApp(t, w, "Deployment", "tools", "old-app")
+	if stopped.State != "off" {
+		t.Errorf("une app sans Sablier à 0 pod reste arrêtée, obtenu %q", stopped.State)
+	}
+}
+
+func TestSablierAppAwake(t *testing.T) {
+	d := testDeployment("tools", "stirling-pdf", 1, 1)
+	d.Labels = map[string]string{"sablier.enable": "true"}
+	w := newTestWatcher(t, d)
+
+	app := findApp(t, w, "Deployment", "tools", "stirling-pdf")
+	if app.State != "ok" {
+		t.Errorf("une app Sablier réveillée est ok, obtenu %q", app.State)
+	}
+}
