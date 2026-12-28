@@ -283,3 +283,33 @@ func TestSablierAppAwake(t *testing.T) {
 		t.Errorf("une app Sablier réveillée est ok, obtenu %q", app.State)
 	}
 }
+
+func TestPodRestartsAndLastExit(t *testing.T) {
+	p := testPod("web", "front-abc", nil, true)
+	p.Status.ContainerStatuses = []corev1.ContainerStatus{
+		{Name: "app", RestartCount: 3, LastTerminationState: corev1.ContainerState{
+			Terminated: &corev1.ContainerStateTerminated{Reason: "OOMKilled", ExitCode: 137},
+		}},
+		{Name: "sidecar", RestartCount: 1},
+	}
+
+	pod := toPod(p)
+
+	if pod.Restarts != 4 {
+		t.Errorf("restarts = %d, attendu 4 (somme des conteneurs)", pod.Restarts)
+	}
+	if pod.LastExit != "OOMKilled (code 137)" {
+		t.Errorf("dernier arrêt = %q, attendu « OOMKilled (code 137) »", pod.LastExit)
+	}
+	if pod.Detail() != "4 redémarrages, dernier arrêt : OOMKilled (code 137)" {
+		t.Errorf("détail = %q", pod.Detail())
+	}
+}
+
+func TestPodWithoutRestarts(t *testing.T) {
+	pod := toPod(testPod("web", "front-abc", nil, true))
+
+	if pod.Restarts != 0 || pod.LastExit != "" || pod.Detail() != "" {
+		t.Errorf("un pod sans redémarrage n'a pas de détail, obtenu %+v", pod)
+	}
+}

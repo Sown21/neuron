@@ -44,6 +44,7 @@
                 <span><span class="pod pod-ready"></span>pod prêt</span>
                 <span><span class="pod pod-pending"></span>pod en attente</span>
                 <span><span class="pod pod-term"></span>pod qui s'arrête</span>
+                <span><span class="pod pod-ready pod-restarted"></span>pod qui a redémarré</span>
                 <span>survole un pod pour voir son nom</span>
             </p>
             <div class="tb-spacer" id="tb-spacer" hidden></div>
@@ -115,7 +116,7 @@
             <label class="sel-cell"><input type="checkbox" class="sel-app" aria-label="Sélectionner {{ .Name }}"{{ if not (or .CanRestart .CanScale) }} disabled title="aucune action possible sur ce type"{{ end }}></label>
             <span class="app-name">{{ .Name }}{{ if ne .Kind "Deployment" }} <span class="kind-tag">{{ .KindLabel }}</span>{{ end }}</span>
             <span class="pods" role="img" aria-label="{{ .PodsLabel }}">
-                {{ range .Pods }}<span class="pod pod-{{ .Kind }}"><span class="tip">{{ .Name }} · <span class="tip-{{ .Kind }}">{{ .Status }}</span></span></span>{{ else }}<span class="no-pods">—</span>{{ end }}
+                {{ range .Pods }}<span class="pod pod-{{ .Kind }}{{ if .Restarts }} pod-restarted{{ end }}"><span class="tip">{{ .Name }} · <span class="tip-{{ .Kind }}">{{ .Status }}</span>{{ with .Detail }}<span class="tip-restarts">{{ . }}</span>{{ end }}</span></span>{{ else }}<span class="no-pods">—</span>{{ end }}
             </span>
             <span class="state state-{{ .State }}">{{ .StateLabel }}</span>
         </div>

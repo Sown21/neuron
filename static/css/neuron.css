@@ -456,6 +456,21 @@ button.ns-toggle:hover {
 .tip-ready { color: var(--neon-green); }
 .tip-pending { color: var(--neon-accent); }
 .tip-term { color: #c98bff; }
+.tip-restarts {
+    display: block;
+    margin-top: 2px;
+    color: #ffb347;
+}
+/* Petit point orange : le pod a déjà redémarré au moins une fois. */
+.pod-restarted::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 5px;
+    height: 5px;
+    background: #ffb347;
+}
 .no-pods {
     color: #8f7bb0;
 }
