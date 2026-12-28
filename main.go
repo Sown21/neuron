@@ -420,7 +420,13 @@ func podLogs(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	stream := http.NewResponseController(w)
 	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
+	// La réponse ne doit plus être touchée une fois le handler terminé : on arrête le ping
+	// et on attend qu'il ait vraiment fini avant de rendre la main.
+	var pinger sync.WaitGroup
+	defer func() {
+		cancel()
+		pinger.Wait()
+	}()
 
 	// Un seul écrivain à la fois : la lecture des logs et le ping partagent la réponse.
 	var mu sync.Mutex
@@ -430,7 +436,9 @@ func podLogs(w http.ResponseWriter, r *http.Request) {
 		writeSSE(w, event, payload)
 		return stream.Flush()
 	}
+	pinger.Add(1)
 	go func() {
+		defer pinger.Done()
 		ticker := time.NewTicker(25 * time.Second)
 		defer ticker.Stop()
 		for {
