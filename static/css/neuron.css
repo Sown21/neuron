@@ -259,6 +259,7 @@ button.chip {
 button.chip-ok { color: var(--neon-green); }
 button.chip-warn { color: var(--neon-accent); }
 button.chip-off { color: #b9a3d9; }
+button.chip-sleep { color: #7fb8ff; }
 button.chip:hover {
     background: rgba(176, 75, 255, 0.14);
     border-color: var(--neon);
@@ -468,6 +469,7 @@ button.ns-toggle:hover {
 .state-warn { color: var(--neon-accent); }
 .state-rollout { color: #c98bff; }
 .state-off { color: #8f7bb0; }
+.state-sleep { color: #7fb8ff; }
 .apps-empty {
     margin: 0;
     padding: 1.5rem 1.1rem;
