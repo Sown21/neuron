@@ -75,6 +75,7 @@ func main() {
 	http.HandleFunc("POST /seal", sealSecret)
 	http.HandleFunc("GET /apps", getApps)
 	http.HandleFunc("GET /apps/events", appsEvents)
+	http.HandleFunc("GET /apps/detail", appDetail)
 	http.HandleFunc("POST /apps/restart", restartApps)
 	http.HandleFunc("POST /apps/scale", scaleApps)
 	log.Println("neuron écoute sur :8080")
@@ -354,6 +355,30 @@ func (t target) String() string {
 	return t.Kind + "/" + t.Namespace + "/" + t.Name
 }
 
+// parseKey découpe une clé d'app « type/namespace/nom » et vérifie que chaque partie a une forme valide.
+func parseKey(value string) (kind, namespace, name string, err error) {
+	parts := strings.SplitN(value, "/", 3)
+	if len(parts) != 3 || parts[0] == "" || len(validation.IsDNS1123Label(parts[1])) > 0 || len(validation.IsDNS1123Subdomain(parts[2])) > 0 {
+		return "", "", "", fmt.Errorf("app « %s » invalide", value)
+	}
+	return parts[0], parts[1], parts[2], nil
+}
+
+// appDetail renvoie le fragment HTML de la fiche d'une app, affiché dans le panneau latéral.
+func appDetail(w http.ResponseWriter, r *http.Request) {
+	kind, namespace, name, err := parseKey(r.URL.Query().Get("app"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	detail, found := appsWatcher.Detail(kind, namespace, name, time.Now())
+	if !found {
+		http.Error(w, "cette app n'existe plus", http.StatusNotFound)
+		return
+	}
+	render(w, http.StatusOK, "app-detail", detail)
+}
+
 // parseTargets lit les clés « type/namespace/nom » envoyées par l'interface et vérifie que chaque app
 // existe et autorise l'action demandée : on ne fait pas confiance aux cases désactivées dans le HTML.
 func parseTargets(values []string, allowed func(kube.App) bool, action string) ([]target, error) {
@@ -362,11 +387,11 @@ func parseTargets(values []string, allowed func(kube.App) bool, action string) (
 	}
 	targets := make([]target, 0, len(values))
 	for _, value := range values {
-		parts := strings.SplitN(value, "/", 3)
-		if len(parts) != 3 || parts[0] == "" || len(validation.IsDNS1123Label(parts[1])) > 0 || len(validation.IsDNS1123Subdomain(parts[2])) > 0 {
-			return nil, fmt.Errorf("app « %s » invalide", value)
+		kind, namespace, name, err := parseKey(value)
+		if err != nil {
+			return nil, err
 		}
-		app, found := appsWatcher.Find(parts[0], parts[1], parts[2])
+		app, found := appsWatcher.Find(kind, namespace, name)
 		if !found {
 			return nil, fmt.Errorf("app « %s » introuvable", value)
 		}
